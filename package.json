@@ -13,8 +13,8 @@
   "scripts": {
     "start": "node apps/api/src/server.js",
     "worker": "node apps/worker/index.js",
-    "test": "node --test apps/api/test/",
-    "test:api": "node --test apps/api/test/"
+    "test": "node --test apps/api/test/*.test.js",
+    "test:api": "node --test apps/api/test/*.test.js"
   },
   "license": "MIT"
 }
