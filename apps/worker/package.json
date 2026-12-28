@@ -1,0 +1,13 @@
+{
+  "name": "@manufacturing-mes/worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Background worker consuming domain events (notifications, audit enrichment).",
+  "type": "module",
+  "main": "index.js",
+  "scripts": { "start": "node index.js" },
+  "dependencies": {
+    "@manufacturing-mes/domain-events": "*"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@manufacturing-mes/validation",
+  "version": "0.1.0",
+  "description": "Shared input validation and error helpers.",
+  "type": "module",
+  "main": "index.js",
+  "exports": { ".": "./index.js" },
+  "license": "MIT"
+}

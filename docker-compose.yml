@@ -1,0 +1,33 @@
+# ManufacturingOS — production compose: one API service.
+#
+# Data persists in the named volume `mes-data` (mounted at /app/data).
+# To use a host bind mount instead, replace the `mes-data:/app/data` line
+# with `./data:/app/data` (then scripts/backup.sh can tar data/db.json
+# directly from the host).
+#
+# Usage:
+#   docker compose up -d --build
+#   Host port via env: PORT=8080 docker compose up -d (container stays on 4000)
+services:
+  api:
+    build: .
+    image: manufacturing-mes:latest
+    # Host port is ${PORT:-4000}; the container always listens on 4000.
+    ports:
+      - "${PORT:-4000}:4000"
+    environment:
+      PORT: "4000"
+      NODE_ENV: production
+    volumes:
+      - mes-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      # NOTE: /health is not yet served by the API — see docs/deployment.md.
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  mes-data:

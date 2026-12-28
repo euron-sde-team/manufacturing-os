@@ -1,0 +1,56 @@
+// Shared domain vocabulary used by apps/api, apps/worker and apps/web.
+// Single source of truth for roles, lifecycle transitions and statuses —
+// if a status changes here, every layer sees it.
+export const ROLES = {
+  SUPER_ADMIN: 'SUPER_ADMIN',
+  ORG_ADMIN: 'ORG_ADMIN',
+  SITE_MANAGER: 'SITE_MANAGER',
+  PRODUCTION_MANAGER: 'PRODUCTION_MANAGER',
+  PRODUCTION_PLANNER: 'PRODUCTION_PLANNER',
+  SUPERVISOR: 'SUPERVISOR',
+  OPERATOR: 'OPERATOR',
+  WAREHOUSE_MANAGER: 'WAREHOUSE_MANAGER',
+  STOREKEEPER: 'STOREKEEPER',
+  QUALITY_MANAGER: 'QUALITY_MANAGER',
+  QUALITY_INSPECTOR: 'QUALITY_INSPECTOR',
+  PROCUREMENT_MANAGER: 'PROCUREMENT_MANAGER',
+  MAINTENANCE_MANAGER: 'MAINTENANCE_MANAGER',
+  COST_ACCOUNTANT: 'COST_ACCOUNTANT',
+  AUDITOR: 'AUDITOR',
+};
+
+export const PRODUCT_TYPES = ['RAW', 'SEMI', 'FINISHED', 'SERVICE'];
+
+export const BOM_STATUSES = ['DRAFT', 'RELEASED', 'OBSOLETE'];
+export const ROUTING_STATUSES = ['DRAFT', 'RELEASED', 'OBSOLETE'];
+export const PLAN_TYPES = ['MAKE_TO_STOCK', 'MAKE_TO_ORDER', 'REPAIR'];
+export const PLAN_STATUSES = ['DRAFT', 'MRP_RUN', 'APPROVED', 'CANCELLED'];
+// Plan lifecycle: a plan may be approved or cancelled from DRAFT or after an
+// MRP run; APPROVED and CANCELLED are terminal.
+export const PLAN_TRANSITIONS = {
+  DRAFT: ['APPROVED', 'CANCELLED'],
+  MRP_RUN: ['APPROVED', 'CANCELLED'],
+  APPROVED: [],
+  CANCELLED: [],
+};
+export const SUBSCRIPTION_PLANS = ['TRIAL', 'STARTER', 'PROFESSIONAL', 'ENTERPRISE'];
+
+export const MACHINE_STATUSES = ['IDLE', 'SETUP', 'RUNNING', 'PAUSED', 'MAINTENANCE', 'BREAKDOWN', 'OFFLINE'];
+export const DOWNTIME_CATEGORIES = ['BREAKDOWN', 'SETUP', 'MATERIAL_WAIT', 'MAINTENANCE', 'OPERATOR_BREAK'];
+
+// Work-order lifecycle: only the listed moves are legal (enforced in apps/api domain rules).
+export const WO_TRANSITIONS = {
+  DRAFT: ['PLANNED', 'CANCELLED'],
+  PLANNED: ['RELEASED', 'DRAFT', 'CANCELLED'],
+  RELEASED: ['IN_PROGRESS', 'ON_HOLD', 'CANCELLED'],
+  IN_PROGRESS: ['ON_HOLD', 'COMPLETED'],
+  ON_HOLD: ['IN_PROGRESS', 'CANCELLED'],
+  COMPLETED: ['CLOSED'],
+  CLOSED: [],
+  CANCELLED: [],
+};
+
+export const DISPOSITIONS = ['ACCEPT', 'REJECT', 'REWORK', 'SCRAP', 'CONDITIONAL_ACCEPT'];
+
+export const INSPECTION_STAGES = ['INCOMING', 'IN_PROCESS', 'FINAL'];
+export const INSPECTION_RESULTS = ['PASS', 'FAIL'];

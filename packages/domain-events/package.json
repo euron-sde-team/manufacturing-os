@@ -1,0 +1,9 @@
+{
+  "name": "@manufacturing-mes/domain-events",
+  "version": "0.1.0",
+  "description": "Domain event types, envelope and in-process emitter.",
+  "type": "module",
+  "main": "index.js",
+  "exports": { ".": "./index.js" },
+  "license": "MIT"
+}

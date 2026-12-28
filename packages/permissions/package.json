@@ -1,0 +1,9 @@
+{
+  "name": "@manufacturing-mes/permissions",
+  "version": "0.1.0",
+  "description": "Role-to-permission map used by the API authorization layer.",
+  "type": "module",
+  "main": "index.js",
+  "exports": { ".": "./index.js" },
+  "license": "MIT"
+}

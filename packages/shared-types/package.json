@@ -1,0 +1,9 @@
+{
+  "name": "@manufacturing-mes/shared-types",
+  "version": "0.1.0",
+  "description": "Shared domain vocabulary: roles, lifecycles, statuses, enums.",
+  "type": "module",
+  "main": "index.js",
+  "exports": { ".": "./index.js" },
+  "license": "MIT"
+}

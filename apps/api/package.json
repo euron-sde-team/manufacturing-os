@@ -1,0 +1,19 @@
+{
+  "name": "@manufacturing-mes/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ManufacturingOS HTTP API: thin router over services, auth/RBAC, org+site scope, JSON persistence.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@manufacturing-mes/shared-types": "*",
+    "@manufacturing-mes/validation": "*",
+    "@manufacturing-mes/permissions": "*",
+    "@manufacturing-mes/domain-events": "*"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@manufacturing-mes/ui",
+  "version": "0.1.0",
+  "description": "Shared UI helpers (escaping, formatting, status pills) for apps/web.",
+  "type": "module",
+  "main": "index.js",
+  "exports": { ".": "./index.js" },
+  "license": "MIT"
+}
