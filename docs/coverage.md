@@ -15,9 +15,9 @@ passing) and a `PORT=4071` HTTP smoke test.
 | 1.1 | Organization model (name, code, subscription) | done | `apps/api/src/seed.js` |
 | 1.2 | Site model (org, code, address) | done | `apps/api/src/seed.js` |
 | 1.3 | User membership: user → org + siteIds | done | v2: `packages/shared/src/index.ts` + `apps/api/prisma/seed.ts` |
-| 1.4 | Org isolation on every service read/write (`scopeOrg`) | done (v2 helpers + guards; resource modules milestone 3) | v2: `packages/shared/src/index.ts`, `apps/api/src/auth/guards.ts`; tests `src/auth/scope.spec.ts`, `src/auth/guards.spec.ts` |
-| 1.5 | Site authorization (`assertSiteAccess` / `canViewSite`) | done (v2 helpers; resource modules milestone 3) | v2: `packages/shared/src/index.ts`; tests `src/auth/scope.spec.ts`, `src/auth/guards.spec.ts` |
-| 1.6 | Super Admin platform-only (no production records in any list/single read) | partial | v2: `scopeOrg` rejects SUPER_ADMIN from org-scoped reads; resource list endpoints land in milestone 3 |
+| 1.4 | Org isolation on every service read/write (`scopeOrg`) | done | v2: `packages/shared/src/index.ts`, `apps/api/src/auth/guards.ts`, `apps/api/src/common/scope.helpers.ts`; milestone-3 modules scope every query; tests `src/auth/scope.spec.ts`, `src/auth/guards.spec.ts`, `test/masters.e2e-spec.ts`, `test/planning.e2e-spec.ts` |
+| 1.5 | Site authorization (`assertSiteAccess` / `canViewSite`) | done | v2: `packages/shared/src/index.ts`, `apps/api/src/common/scope.helpers.ts`; enforced in products, masters, BOM, routings, planning; tests as above |
+| 1.6 | Super Admin platform-only (no production records in any list/single read) | partial | v2: `resolveListOrg` requires an explicit `orgId` from SUPER_ADMIN and `scopeOrg` rejects org-scoped reads; platform-only single-read enforcement on resource endpoints is not yet asserted by a test |
 | 1.7 | Subscription plans / billing | partial | plan values in `packages/shared/src/index.ts`; no billing/invoicing or payments |
 | 1.8 | Rate limiting / auth-failure auditing | done | v2: `apps/api/src/auth/auth.service.ts` (5 failed logins/IP/10 min → 429); tests `src/auth/auth.service.spec.ts`, `test/auth.e2e-spec.ts` |
 | 1.9 | Real auth: bcrypt + JWT `POST /auth/login`, `GET /auth/me` | done | v2: `apps/api/src/auth/*`; tests `test/auth.e2e-spec.ts` (8 tests, real Postgres) |
@@ -28,9 +28,9 @@ passing) and a `PORT=4071` HTTP smoke test.
 
 | # | Feature / rule | Status | File |
 |---|---|---|---|
-| 2.1 | Products: code unique per org, type, UoM, unit cost, min/max/reorder | done | `apps/api/src/services.js` (`createProduct`); `masters.test.js` |
-| 2.2 | Warehouses per site (create endpoint) | done | `services.createWarehouse`; `masters.test.js` |
-| 2.3 | Work centres / machines + status | done | `services.createWorkCenter`/`createMachine`/`setMachineStatus`; `masters.test.js` |
+| 2.1 | Products: code unique per org, type, UoM, unit cost, min/max/reorder | done (v2) | v2: `apps/api/src/products/*`; tests `src/products/products.service.spec.ts`, `test/auth.e2e-spec.ts` |
+| 2.2 | Warehouses per site (create endpoint) | done (v2) | v2: `apps/api/src/masters/*`; tests `src/masters/masters.service.spec.ts`, `test/masters.e2e-spec.ts` |
+| 2.3 | Work centres / machines + status | done (v2) | v2: `apps/api/src/masters/*` (status change audited, invalid status refused); tests as above |
 | 2.4 | Departments (create endpoint) | done | `services.createDepartment`; `masters.test.js` |
 | 2.5 | Production lines | partial | seeded as work centres; no separate production-line model |
 | 2.6 | Vendor / customer masters | done | `services.createVendor`, `services.createCustomer`, `GET/POST /api/vendors`, `GET/POST /api/customers`; `production-readiness.test.js` |
@@ -39,23 +39,23 @@ passing) and a `PORT=4071` HTTP smoke test.
 
 | # | Feature / rule | Status | File |
 |---|---|---|---|
-| 3.1 | Released BOM is immutable | done | `apps/api/src/services.js` (`releaseBom`); `bom.test.js` |
-| 3.2 | Obsolete BOM cannot be used for new WOs | done | `services.createWorkOrder`; `work-orders.test.js` |
-| 3.3 | Work order pins specific released BOM + routing revisions | done | `services.createWorkOrder`; `work-orders.test.js` |
-| 3.4 | BOM explosion multi-level with scrap factor | done | `apps/api/src/domain.js` (`explodeBom`); `bom.test.js` |
-| 3.5 | Routing labour/machine rates used by costing | done | `domain.estimateCost`; `costing.test.js` |
+| 3.1 | Released BOM is immutable | done (v2) | v2: `apps/api/src/bom/*` (DRAFT-only edits, release once); tests `src/bom/bom.service.spec.ts`, `test/bom.e2e-spec.ts` |
+| 3.2 | Obsolete BOM cannot be used for new WOs | partial (v2) | v2: `obsolete` endpoint exists; enforcement lands with the work-order module (milestone 4) |
+| 3.3 | Work order pins specific released BOM + routing revisions | missing (v2) | Work-order module not yet ported (milestone 4) |
+| 3.4 | BOM explosion multi-level with scrap factor | done (v2) | v2: `apps/api/src/bom/bom.service.ts` (`explode`), multi-level in `apps/api/src/planning/planning.service.ts`; tests `src/bom/bom.service.spec.ts`, `test/bom.e2e-spec.ts`, `test/planning.e2e-spec.ts` |
+| 3.5 | Routing labour/machine rates used by costing | partial (v2) | v2: `apps/api/src/routings/*` stores rates; costing module not yet ported (milestone 4) |
 
 ## 4. Planning & MRP
 
 | # | Feature / rule | Status | File |
 |---|---|---|---|
-| 4.1 | Production plan create (site, product, qty, due date) | done | `services.createPlan`; `planning.test.js` |
-| 4.2 | MRP run: gross → net against on-hand & reservations, shortages | done | `domain.runMrp`, `services.mrpForPlan`; `planning.test.js` |
-| 4.3 | Capacity check (routing vs window) | done | `domain.capacityCheck`, `GET /api/routings/:id/capacity`; `planning.test.js` |
-| 4.4 | Plan approve / cancel workflow | done | `services.transitionPlan`, `POST /api/plans/:id/transition`; `planning.test.js` |
-| 4.5 | MRP requirements persisted per run | done | `services.mrpForPlan`; `planning.test.js` |
-| 4.6 | Work-centre utilization aggregation | done | `domain.workCenterUtilization`, `GET /api/capacity`; `analytics.test.js` |
-| 4.7 | Sales-order-driven planning | done | `services.createSalesOrder`, `services.planFromSalesOrder` (one plan per order, re-plan refused), `POST /api/sales-orders/:id/plan`; `production-readiness.test.js` |
+| 4.1 | Production plan create (site, product, qty, due date) | done (v2) | v2: `apps/api/src/planning/*` (auto-MRP unless `runMrp: false`); tests `test/planning.e2e-spec.ts` |
+| 4.2 | MRP run: gross → net against on-hand & reservations, shortages | done (v2) | v2: `planning.service.ts` (`runMrp`) using immutable-ledger stock helpers `apps/api/src/common/stock.ts`; tests `test/planning.e2e-spec.ts` |
+| 4.3 | Capacity check (routing vs window) | done (v2) | v2: `planning.service.ts` (`capacityCheck`, 14-shift window, embedded in MRP response); tests `test/planning.e2e-spec.ts` |
+| 4.4 | Plan approve / cancel workflow | done (v2) | v2: `planning.service.ts` (`transitionPlan`, `PLAN_TRANSITIONS`, APPROVED terminal); tests `src/planning/planning.service.spec.ts`, `test/planning.e2e-spec.ts` |
+| 4.5 | MRP requirements persisted per run | done (v2) | v2: `MaterialRequirement` rows per run, read back via `GET /mrp/:id`; tests `test/planning.e2e-spec.ts` |
+| 4.6 | Work-centre utilization aggregation | done (v2) | v2: `planning.service.ts` (`workCenterUtilization`), `GET /work-centers/utilization`; unit-covered via capacityCheck only, no e2e yet |
+| 4.7 | Sales-order-driven planning | missing (v2) | Sales-order module not yet ported (milestone 4) |
 
 ## 5. Work orders
 
@@ -169,26 +169,31 @@ passing) and a `PORT=4071` HTTP smoke test.
 | 13.5 | Atomic persistence to `data/db.json` | done (v1 only) | `apps/api/src/store.js` (`save`) |
 | 13.6 | Database schema documentation | done | `database/schema.md` |
 | 13.7 | Business-rules documentation | done | `docs/business-rules.md` |
-| 13.8 | PostgreSQL + NestJS production stack | partial (v2 milestone 2) | NestJS + Prisma + PostgreSQL + Redis live; first migration applied, auth done. Resource modules, WebSockets and BullMQ worker are milestones 3 |
-| 13.9 | Automated tests per module (split) | done | v2: 5 unit suites (28 tests) + 1 e2e suite (8 tests, real Postgres) |
+| 13.8 | PostgreSQL + NestJS production stack | partial (v2 milestone 3) | NestJS + Prisma + PostgreSQL + Redis live; first migration applied, auth done, milestone-3 resource modules (products, masters, BOM, routings, planning) done. Work orders, inventory, quality, costing, WebSockets and BullMQ worker remain |
+| 13.9 | Automated tests per module (split) | done | v2: 10 unit suites (47 tests) + 4 e2e suites (21 tests, real Postgres): products, masters, BOM, routings, planning, auth |
 | 13.10 | Prisma migration + seed (opt-in) | done | `apps/api/prisma/migrations/*_init` applied; `apps/api/prisma/seed.ts` idempotent, `SEED_ON_START=true` only |
 
 ## Still partial or missing
 
-Milestone 2 (v2, branch `v2`) is complete: first Prisma migration applied,
-bcrypt + JWT auth, guards, dependency-aware health, web login via API,
-protected dashboard, loopback-bound compose ports, auth/tenancy tests ported
-to Jest. Remaining work is milestone 3 to 5.
+Milestone 3 (v2, branch `v2`) is complete: master-data modules (products,
+BOM revisions, routings, work centres, machines, warehouses) and
+planning/MRP ported from the v1 rules in git history, every query scoped by
+org/site, with per-module Jest unit and e2e tests. Verified: `npm test`
+(47 tests), `npm run test:e2e` (21 tests, real Postgres), `npm run build`,
+live smoke on port 3071 (health 200, login 201, unauthenticated 401).
+Remaining work is milestones 4 to 6.
 
 Partial: production lines as a separate model (2.5); inspection work-order
 validation (8.7); platform monitoring depth (11.4); subscription/billing — no
 invoicing or payments (1.7); organization create by Super Admin — update only
-(11.2); Super Admin platform-only list/single enforcement on resource
-endpoints (1.6, lands with milestone 3 resource modules); v2 resource
-modules (BOM, work orders, inventory, quality, costing, planning, analytics)
-not yet ported (rows 2 to 12 describe the v1 implementation still on disk).
-Missing: email notifications; WebSocket gateway; BullMQ worker; Next.js port
-of the v1 MES screens (milestone 4); CI on `v2`.
+(11.2); Super Admin platform-only single-read enforcement on resource
+endpoints (1.6); obsolete-BOM enforcement at work-order creation (3.2) and
+routing rates feeding costing (3.5), both land with the work-order/costing
+modules; work-centre utilization e2e coverage (4.6, unit only); departments,
+production lines, vendors and customers as v2 modules (2.4-2.6 v1 only).
+Missing: work orders, inventory, quality, costing, analytics modules
+(milestone 4); WebSocket gateway and BullMQ worker (milestone 5); Next.js
+port of the v1 MES screens; CI on `v2`; email notifications.
 Production-ready in this slice: `GET /health` (Postgres + Redis probes),
 security headers, structured request logging, login rate limiting,
 `MES_DB_FILE` / `SEED_ON_START` env config, graceful SIGTERM/SIGINT shutdown,
