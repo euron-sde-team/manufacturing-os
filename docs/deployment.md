@@ -49,12 +49,12 @@ bind mount instead of the named volume, replace the volume line with
 | `PORT` | `4000` | No | Port the API listens on. |
 | `NODE_ENV` | — | No | Set to `production` in deployments. |
 | `MES_DB_FILE` | `data/db.json` | No | Override the JSON store path. |
-| `SEED_ON_START` | on | No | Seed demo data on first boot when the store is empty; set to `false` for a blank start. |
+| `SEED_ON_START` | unset (off) | No | Set to `true` to seed demo data on first boot when the store is empty. Leave unset for a blank start. |
 
 See `.env.example`. All four are read by `apps/api/src/server.js`:
-`MES_DB_FILE` overrides the store path (`resolveDbFile`) and
-`SEED_ON_START=false` starts from an empty store. Seeding otherwise
-happens whenever the store file is absent (or empty). The server also
+`MES_DB_FILE` overrides the store path (`resolveDbFile`). Seeding only
+happens when `SEED_ON_START=true` and the store file is absent (or
+empty); by default a fresh store starts empty. The server also
 shuts down gracefully on SIGTERM/SIGINT, and exposes an unauthenticated
 `GET /health` for liveness checks.
 
@@ -82,8 +82,8 @@ concurrent-safe.
 - [ ] Mount a persistent volume for `/app/data` and take scheduled
       backups with `scripts/backup.sh`; test a restore.
 - [x] Monitor liveness via `GET /health` (returns `{ status: 'ok' }`).
-- [ ] Keep demo/seed data out of production: set `SEED_ON_START=false`
-      for an empty store, then create real orgs/users.
+- [ ] Keep demo/seed data out of production: leave `SEED_ON_START`
+      unset (seeding is off by default), then create real orgs/users.
 - [ ] Run behind the proxy with `restart: unless-stopped`; check
       `docker compose logs api` after deploys.
 

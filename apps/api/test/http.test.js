@@ -20,6 +20,25 @@ async function login(email, password) {
 before(async () => { server = createServer(dbFile, { seedIfEmpty: true }).listen(4072); await new Promise(r => server.on('listening', r)); });
 after(() => { server?.close(); try { fs.unlinkSync(dbFile); } catch {} });
 
+test('HTTP: demo seed is opt-in (SEED_ON_START=true only, off by default)', async () => {
+  const saved = process.env.SEED_ON_START;
+  delete process.env.SEED_ON_START; // default must not seed
+  const emptyFile = path.join(os.tmpdir(), 'mes-noseed-' + Date.now() + '.json');
+  const empty = createServer(emptyFile).listen(0);
+  await new Promise(r => empty.on('listening', r));
+  try {
+    const r = await fetch(`http://localhost:${empty.address().port}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@alpha.local', password: 'Alpha@123' }),
+    });
+    assert.equal(r.status, 401, 'unseeded store rejects demo logins');
+  } finally {
+    empty.close();
+    if (saved !== undefined) process.env.SEED_ON_START = saved;
+    try { fs.unlinkSync(emptyFile); } catch {}
+  }
+});
+
 test('HTTP: super admin is platform-only — overview works, production lists are empty', async () => {
   const sup = await login('superadmin@manufacturingos.local', 'SuperAdmin@123');
   const ov = await req('GET', '/api/platform/overview', sup);

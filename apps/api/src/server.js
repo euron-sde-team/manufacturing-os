@@ -40,7 +40,7 @@ function logRequest(req, startedAt, status) {
 // tests can pass an explicit dbFile and always seed.
 export function resolveDbFile(dbFile) { return dbFile ?? process.env.MES_DB_FILE ?? defaultDbFile; }
 
-export function createServer(dbFile = null, { seedIfEmpty = process.env.SEED_ON_START !== 'false' } = {}) {
+export function createServer(dbFile = null, { seedIfEmpty = process.env.SEED_ON_START === 'true' } = {}) {
   dbFile = resolveDbFile(dbFile);
   let db = load(dbFile);
   if (!db) { db = createDb(); if (seedIfEmpty) seed(db); }

@@ -19,7 +19,7 @@ to fix and release before publishing details.
   Admin platform-only rule are security-critical. A report that a user can
   read or change another organisation's data is a critical finding.
 - The demo seed accounts in the README are for local development only.
-  Set `SEED_ON_START=false` and change all credentials before any
-  non-local deployment.
+  Leave `SEED_ON_START` unset (seeding is off by default) and change all
+  credentials before any non-local deployment.
 - Passwords are stored as salted SHA-256 hashes; the API speaks plain
   HTTP. Run it behind a TLS-terminating reverse proxy in production.
