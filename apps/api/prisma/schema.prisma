@@ -1,0 +1,805 @@
+// ManufacturingOS v2 — Prisma schema. Mirrors the 32 collections of the
+// v1 JSON store (apps/api/src/store.js COLLECTIONS). Every tenant-owned
+// row carries orgId; site-owned rows carry siteId. Stock balances are
+// derived from the immutable StockMovement ledger — there is no balance
+// column to edit. Money is integer minor units (paise) in Int fields;
+// quantities are Decimal.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Enums (vocabulary ported from packages/shared-types) ----------
+
+enum Role {
+  SUPER_ADMIN
+  ORG_ADMIN
+  SITE_MANAGER
+  PRODUCTION_MANAGER
+  PRODUCTION_PLANNER
+  SUPERVISOR
+  OPERATOR
+  WAREHOUSE_MANAGER
+  STOREKEEPER
+  QUALITY_MANAGER
+  QUALITY_INSPECTOR
+  PROCUREMENT_MANAGER
+  MAINTENANCE_MANAGER
+  COST_ACCOUNTANT
+  AUDITOR
+}
+
+enum ProductType {
+  RAW
+  SEMI
+  FINISHED
+  SERVICE
+}
+
+enum BomStatus {
+  DRAFT
+  RELEASED
+  OBSOLETE
+}
+
+enum PlanType {
+  MAKE_TO_STOCK
+  MAKE_TO_ORDER
+  REPAIR
+}
+
+enum PlanStatus {
+  DRAFT
+  MRP_RUN
+  APPROVED
+  CANCELLED
+}
+
+enum SubscriptionPlan {
+  TRIAL
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+enum OrgStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum MachineStatus {
+  IDLE
+  SETUP
+  RUNNING
+  PAUSED
+  MAINTENANCE
+  BREAKDOWN
+  OFFLINE
+}
+
+enum DowntimeCategory {
+  BREAKDOWN
+  SETUP
+  MATERIAL_WAIT
+  MAINTENANCE
+  OPERATOR_BREAK
+}
+
+enum WorkOrderStatus {
+  DRAFT
+  PLANNED
+  RELEASED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CLOSED
+  CANCELLED
+}
+
+enum WorkOrderOperationStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+}
+
+enum ReservationStatus {
+  ACTIVE
+  CONSUMED
+}
+
+enum StockMovementType {
+  IN
+  OUT
+}
+
+enum InspectionStage {
+  INCOMING
+  IN_PROCESS
+  FINAL
+}
+
+enum InspectionStatus {
+  PASSED
+  FAILED
+}
+
+enum NcrStatus {
+  OPEN
+  REWORK
+  CLOSED
+}
+
+enum Disposition {
+  ACCEPT
+  REJECT
+  REWORK
+  SCRAP
+  CONDITIONAL_ACCEPT
+}
+
+enum CapaStatus {
+  OPEN
+  CLOSED
+}
+
+enum CostSheetType {
+  ESTIMATE
+  ACTUAL
+}
+
+enum CostSheetStatus {
+  DRAFT
+  APPROVED
+}
+
+enum SalesOrderStatus {
+  OPEN
+  PLANNED
+}
+
+enum CycleCountStatus {
+  MATCHED
+  VARIANCE
+}
+
+enum MrpRunStatus {
+  COMPLETED
+}
+
+// ---------- Identity / tenancy ----------
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordSalt String
+  passwordHash String
+  name         String
+  role         Role
+  orgId        String?
+  siteIds      String[] @default([])
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([orgId])
+}
+
+model Organization {
+  id        String    @id @default(cuid())
+  name      String
+  industry  String    @default("")
+  currency  String    @default("INR")
+  timezone  String    @default("Asia/Kolkata")
+  status    OrgStatus @default(PENDING)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Site {
+  id        String   @id @default(cuid())
+  orgId     String
+  name      String
+  address   String   @default("")
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, name])
+  @@index([orgId])
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  orgId     String
+  siteId    String
+  name      String
+  headId    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orgId, siteId])
+}
+
+model ProductionLine {
+  id        String   @id @default(cuid())
+  orgId     String
+  siteId    String
+  code      String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, siteId, code])
+  @@index([orgId, siteId])
+}
+
+model WorkCenter {
+  id        String   @id @default(cuid())
+  orgId     String
+  siteId    String
+  code      String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, siteId, code])
+  @@index([orgId, siteId])
+}
+
+model Machine {
+  id          String        @id @default(cuid())
+  orgId       String
+  siteId      String
+  code        String
+  name        String
+  workCenterId String?
+  status      MachineStatus @default(IDLE)
+  statusReason String       @default("")
+  hourlyRate  Decimal       @default(300) @db.Decimal(14, 2)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([orgId, siteId, code])
+  @@index([orgId, siteId])
+}
+
+// ---------- Masters ----------
+
+model Product {
+  id           String      @id @default(cuid())
+  orgId        String
+  siteId       String?
+  code         String
+  name         String
+  type         ProductType @default(FINISHED)
+  uom          String      @default("pcs")
+  category     String      @default("General")
+  status       String      @default("ACTIVE")
+  unitCost     Decimal     @default(0) @db.Decimal(14, 2)
+  minStock     Decimal     @default(0) @db.Decimal(14, 2)
+  maxStock     Decimal     @default(0) @db.Decimal(14, 2)
+  reorderPoint Decimal     @default(0) @db.Decimal(14, 2)
+  description  String      @default("")
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([orgId, code])
+  @@index([orgId])
+}
+
+model BomHeader {
+  id              String    @id @default(cuid())
+  orgId           String
+  siteId          String?
+  parentProductId String
+  code            String
+  revision        String    @default("1.0")
+  status          BomStatus @default(DRAFT)
+  effectiveFrom   DateTime?
+  effectiveTo     DateTime?
+  releasedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([orgId, parentProductId, revision])
+  @@index([orgId, parentProductId])
+}
+
+model BomItem {
+  id             String   @id @default(cuid())
+  orgId          String
+  bomHeaderId    String
+  componentId    String
+  componentCode  String   @default("")
+  qtyPerParent   Decimal  @db.Decimal(14, 4)
+  scrapPct       Decimal  @default(0) @db.Decimal(6, 2)
+  altComponentId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([bomHeaderId, componentId])
+  @@index([orgId])
+}
+
+model Routing {
+  id         String    @id @default(cuid())
+  orgId      String
+  siteId     String?
+  productId  String
+  code       String
+  revision   String    @default("1.0")
+  status     BomStatus @default(DRAFT)
+  releasedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([orgId, productId, revision])
+  @@index([orgId, productId])
+}
+
+model RoutingOperation {
+  id                String  @id @default(cuid())
+  orgId             String
+  routingId         String
+  seq               Int
+  name              String
+  workCenterId      String?
+  machineId         String?
+  setupMinutes      Decimal @default(0) @db.Decimal(10, 2)
+  cycleMinutes      Decimal @db.Decimal(10, 2)
+  laborRatePerHour  Decimal @default(0) @db.Decimal(14, 2)
+  machineRatePerHour Decimal @default(0) @db.Decimal(14, 2)
+  qualityCheckpoint Boolean @default(false)
+  dependsOnSeq      Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([routingId, seq])
+  @@index([orgId])
+}
+
+// ---------- Planning ----------
+
+model ProductionPlan {
+  id        String     @id @default(cuid())
+  orgId     String
+  siteId    String
+  productId String
+  quantity  Decimal    @db.Decimal(14, 2)
+  dueDate   DateTime?
+  priority  String     @default("MEDIUM")
+  type      PlanType   @default(MAKE_TO_STOCK)
+  status    PlanStatus @default(DRAFT)
+  mrpRunId  String?
+  source    String?
+  sourceId  String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([orgId, siteId])
+}
+
+model MrpRun {
+  id          String      @id @default(cuid())
+  orgId       String
+  siteId      String
+  productId   String
+  quantity    Decimal     @db.Decimal(14, 2)
+  dueDate     DateTime?
+  bomHeaderId String?
+  routingId   String?
+  status      MrpRunStatus @default(COMPLETED)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([orgId, siteId])
+}
+
+model MaterialRequirement {
+  id           String  @id @default(cuid())
+  orgId        String
+  siteId       String
+  mrpRunId     String
+  componentId  String
+  componentCode String @default("")
+  grossQty     Decimal @db.Decimal(14, 2)
+  onHand       Decimal @default(0) @db.Decimal(14, 2)
+  reserved     Decimal @default(0) @db.Decimal(14, 2)
+  available    Decimal @default(0) @db.Decimal(14, 2)
+  netQty       Decimal @default(0) @db.Decimal(14, 2)
+  shortage     Boolean @default(false)
+  level        Int     @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([orgId, mrpRunId])
+}
+
+// ---------- Inventory (immutable ledger) ----------
+
+model Warehouse {
+  id        String   @id @default(cuid())
+  orgId     String
+  siteId    String
+  code      String
+  name      String
+  address   String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, siteId, code])
+  @@index([orgId, siteId])
+}
+
+model StockMovement {
+  id           String            @id @default(cuid())
+  orgId        String
+  siteId       String
+  warehouseId  String?
+  productId    String
+  type         StockMovementType
+  qty          Decimal           @db.Decimal(14, 2)
+  batchNo      String?
+  expiryDate   DateTime?
+  workOrderId  String?
+  reason       String            @default("")
+  userId       String?
+  refType      String?
+  refId        String?
+  unitCost     Decimal           @default(0) @db.Decimal(14, 2)
+  balanceAfter Decimal           @default(0) @db.Decimal(14, 2)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([orgId, productId, siteId])
+  @@index([orgId, workOrderId])
+}
+
+model Reservation {
+  id          String            @id @default(cuid())
+  orgId       String
+  siteId      String
+  warehouseId String?
+  productId   String
+  qty         Decimal           @db.Decimal(14, 2)
+  workOrderId String?
+  status      ReservationStatus @default(ACTIVE)
+  reservedBy  String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([orgId, productId, siteId])
+  @@index([orgId, workOrderId])
+}
+
+// ---------- Work orders / shop floor ----------
+
+model WorkOrder {
+  id             String          @id @default(cuid())
+  orgId          String
+  siteId         String
+  number         String
+  productId      String
+  productCode    String          @default("")
+  bomHeaderId    String
+  bomRevision    String          @default("")
+  routingId      String
+  routingRevision String         @default("")
+  quantity       Decimal         @db.Decimal(14, 2)
+  priority       String          @default("MEDIUM")
+  status         WorkOrderStatus @default(DRAFT)
+  startDate      DateTime?
+  dueDate        DateTime?
+  supervisorId   String?
+  goodQty        Decimal         @default(0) @db.Decimal(14, 2)
+  rejectedQty    Decimal         @default(0) @db.Decimal(14, 2)
+  reworkQty      Decimal         @default(0) @db.Decimal(14, 2)
+  scrapQty       Decimal         @default(0) @db.Decimal(14, 2)
+  completedQty   Decimal         @default(0) @db.Decimal(14, 2)
+  completedAt    DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([orgId, number])
+  @@index([orgId, siteId])
+}
+
+model WorkOrderOperation {
+  id           String                  @id @default(cuid())
+  orgId        String
+  siteId       String
+  workOrderId  String
+  seq          Int
+  name         String
+  workCenterId String?
+  machineId    String?
+  setupMinutes Decimal                 @default(0) @db.Decimal(10, 2)
+  cycleMinutes Decimal                 @default(0) @db.Decimal(10, 2)
+  status       WorkOrderOperationStatus @default(PENDING)
+  goodQty      Decimal                 @default(0) @db.Decimal(14, 2)
+  rejectedQty  Decimal                 @default(0) @db.Decimal(14, 2)
+  reworkQty    Decimal                 @default(0) @db.Decimal(14, 2)
+  scrapQty     Decimal                 @default(0) @db.Decimal(14, 2)
+  laborHours   Decimal                 @default(0) @db.Decimal(10, 2)
+  machineHours Decimal                 @default(0) @db.Decimal(10, 2)
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  @@unique([workOrderId, seq])
+  @@index([orgId, workOrderId])
+}
+
+model ProductionReport {
+  id           String   @id @default(cuid())
+  orgId        String
+  siteId       String
+  workOrderId  String
+  operationId  String
+  seq          Int
+  goodQty      Decimal  @default(0) @db.Decimal(14, 2)
+  rejectedQty  Decimal  @default(0) @db.Decimal(14, 2)
+  reworkQty    Decimal  @default(0) @db.Decimal(14, 2)
+  scrapQty     Decimal  @default(0) @db.Decimal(14, 2)
+  laborHours   Decimal  @default(0) @db.Decimal(10, 2)
+  machineHours Decimal  @default(0) @db.Decimal(10, 2)
+  reportedBy   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([orgId, workOrderId])
+}
+
+model DowntimeEvent {
+  id              String           @id @default(cuid())
+  orgId           String
+  siteId          String
+  machineId       String
+  workOrderId     String?
+  category        DowntimeCategory
+  reason          String           @default("")
+  startAt         DateTime         @default(now())
+  endAt           DateTime         @default(now())
+  durationMinutes Decimal          @default(0) @db.Decimal(10, 2)
+  reportedBy      String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([orgId, siteId])
+}
+
+// ---------- Quality ----------
+
+model InspectionPlan {
+  id         String          @id @default(cuid())
+  orgId      String
+  siteId     String?
+  productId  String
+  name       String
+  stage      InspectionStage @default(IN_PROCESS)
+  status     String          @default("ACTIVE")
+  parameters Json            @default("[]")
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([orgId])
+}
+
+model Inspection {
+  id          String           @id @default(cuid())
+  orgId       String
+  siteId      String?
+  planId      String
+  workOrderId String?
+  batchNo     String?
+  results     Json             @default("[]")
+  overall     String           @default("PASS")
+  inspectedBy String?
+  status      InspectionStatus @default(PASSED)
+  ncrId       String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([orgId, planId])
+}
+
+model Ncr {
+  id           String      @id @default(cuid())
+  orgId        String
+  siteId       String?
+  inspectionId String?
+  workOrderId  String?
+  productId    String?
+  defect       String      @default("")
+  affectedQty  Decimal     @default(0) @db.Decimal(14, 2)
+  status       NcrStatus   @default(OPEN)
+  quarantined  Boolean     @default(false)
+  disposition  Disposition?
+  disposedBy   String?
+  approverNote String      @default("")
+  createdBy    String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([orgId, siteId])
+}
+
+model Capa {
+  id                String    @id @default(cuid())
+  orgId             String
+  siteId            String?
+  ncrId             String?
+  problem           String
+  rootCause         String    @default("")
+  fiveWhys          Json      @default("[]")
+  fishbone          Json      @default("{}")
+  correctiveAction  String
+  preventiveAction  String    @default("")
+  ownerId           String?
+  dueDate           DateTime?
+  status            CapaStatus @default(OPEN)
+  verified          Boolean   @default(false)
+  verifiedBy        String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([orgId, ncrId])
+}
+
+// ---------- Costing / audit / platform ----------
+
+model CostSheet {
+  id           String          @id @default(cuid())
+  orgId        String
+  siteId       String?
+  workOrderId  String?
+  type         CostSheetType
+  status       CostSheetStatus @default(DRAFT)
+  material     Decimal         @default(0) @db.Decimal(14, 2)
+  labor        Decimal         @default(0) @db.Decimal(14, 2)
+  machine      Decimal         @default(0) @db.Decimal(14, 2)
+  overhead     Decimal         @default(0) @db.Decimal(14, 2)
+  total        Decimal         @default(0) @db.Decimal(14, 2)
+  unitCost     Decimal         @default(0) @db.Decimal(14, 2)
+  laborHours   Decimal         @default(0) @db.Decimal(10, 2)
+  machineHours Decimal         @default(0) @db.Decimal(10, 2)
+  scrapQty     Decimal         @default(0) @db.Decimal(14, 2)
+  goodQty      Decimal         @default(0) @db.Decimal(14, 2)
+  variance     Json?
+  calculatedBy String?
+  approvedBy   String?
+  approvedAt   DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([orgId, workOrderId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  orgId      String?
+  siteId     String?
+  actorId    String?
+  entityType String
+  entityId   String
+  action     String
+  fromStatus String?
+  toStatus   String?
+  details    String   @default("")
+  at         DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([orgId, entityType, entityId])
+}
+
+model Subscription {
+  id        String             @id @default(cuid())
+  orgId     String             @unique
+  plan      SubscriptionPlan   @default(TRIAL)
+  status    SubscriptionStatus @default(TRIAL)
+  seats     Int                @default(10)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+}
+
+model DomainEvent {
+  id         String   @id @default(cuid())
+  type       String
+  orgId      String?
+  siteId     String?
+  entityType String
+  entityId   String
+  actorId    String?
+  payload    Json     @default("{}")
+  at         DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([orgId, type])
+}
+
+// ---------- Trade ----------
+
+model Vendor {
+  id          String   @id @default(cuid())
+  orgId       String
+  code        String
+  name        String
+  contact     String   @default("")
+  email       String   @default("")
+  address     String   @default("")
+  leadTimeDays Int     @default(0)
+  status      String   @default("ACTIVE")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([orgId, code])
+  @@index([orgId])
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  orgId     String
+  code      String
+  name      String
+  contact   String   @default("")
+  email     String   @default("")
+  address   String   @default("")
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, code])
+  @@index([orgId])
+}
+
+model SalesOrder {
+  id          String           @id @default(cuid())
+  orgId       String
+  siteId      String
+  customerId  String?
+  productId   String
+  productCode String           @default("")
+  quantity    Decimal          @db.Decimal(14, 2)
+  orderDate   DateTime?
+  dueDate     DateTime?
+  status      SalesOrderStatus @default(OPEN)
+  planId      String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([orgId, siteId])
+}
+
+model CycleCount {
+  id          String          @id @default(cuid())
+  orgId       String
+  siteId      String
+  warehouseId String?
+  productId   String
+  expectedQty Decimal         @db.Decimal(14, 2)
+  countedQty  Decimal         @db.Decimal(14, 2)
+  variance    Decimal         @default(0) @db.Decimal(14, 2)
+  status      CycleCountStatus
+  countedBy   String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([orgId, siteId])
+}

@@ -1,19 +1,29 @@
 {
   "name": "manufacturing-os",
-  "version": "1.0.0",
-  "description": "ManufacturingOS: multi-tenant Manufacturing Execution System (MES) monorepo. Zero-dependency Node 18+: RBAC with org/site scope, versioned BOM/routing, MRP, work-order state machine, immutable inventory ledger, shop-floor execution, quality/NCR/CAPA, costing and OEE.",
-  "type": "module",
-  "engines": { "node": ">=18" },
+  "version": "2.0.0",
+  "private": true,
+  "description": "ManufacturingOS: multi-tenant Manufacturing Execution System (MES) monorepo. NestJS + PostgreSQL + Prisma backend, Next.js 15 + React + TypeScript + Tailwind + shadcn/ui frontend, Redis + BullMQ jobs, WebSockets for live updates.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
   "workspaces": [
-    "apps/api",
-    "apps/worker",
+    "apps/*",
     "packages/*"
   ],
   "scripts": {
-    "start": "node apps/api/src/server.js",
-    "worker": "node apps/worker/index.js",
-    "test": "node --test apps/api/test/*.test.js",
-    "test:api": "node --test apps/api/test/*.test.js"
+    "dev": "concurrently -k \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "npm --workspace @mos/api run start:dev",
+    "dev:web": "npm --workspace @mos/web run dev",
+    "build": "npm --workspace @mos/api run build && npm --workspace @mos/web run build",
+    "test": "npm --workspace @mos/api run test",
+    "db:up": "docker compose up -d postgres redis",
+    "db:down": "docker compose down",
+    "db:migrate": "npm --workspace @mos/api run prisma:migrate",
+    "db:seed": "npm --workspace @mos/api run seed",
+    "lint": "npm --workspace @mos/api run lint && npm --workspace @mos/web run lint"
   },
-  "license": "MIT"
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
 }

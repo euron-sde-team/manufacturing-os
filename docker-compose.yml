@@ -1,33 +1,42 @@
-# ManufacturingOS — production compose: one API service.
-#
-# Data persists in the named volume `mes-data` (mounted at /app/data).
-# To use a host bind mount instead, replace the `mes-data:/app/data` line
-# with `./data:/app/data` (then scripts/backup.sh can tar data/db.json
-# directly from the host).
+# ManufacturingOS v2 — infrastructure only. The API and web run on the
+# host (npm run dev) against these containers; production images come in
+# a later milestone.
 #
 # Usage:
-#   docker compose up -d --build
-#   Host port via env: PORT=8080 docker compose up -d (container stays on 4000)
+#   cp .env.example .env
+#   docker compose up -d
 services:
-  api:
-    build: .
-    image: manufacturing-mes:latest
-    # Host port is ${PORT:-4000}; the container always listens on 4000.
-    ports:
-      - "${PORT:-4000}:4000"
+  postgres:
+    image: postgres:16.10-alpine
+    container_name: mos-postgres
     environment:
-      PORT: "4000"
-      NODE_ENV: production
+      POSTGRES_USER: ${POSTGRES_USER:-mes}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mes_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-manufacturing_os}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
     volumes:
-      - mes-data:/app/data
-    restart: unless-stopped
+      - mos_pgdata:/var/lib/postgresql/data
     healthcheck:
-      # NOTE: /health is not yet served by the API — see docs/deployment.md.
-      test: ["CMD", "wget", "-qO-", "http://localhost:4000/health"]
-      interval: 30s
-      timeout: 5s
-      start_period: 10s
-      retries: 3
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mes} -d ${POSTGRES_DB:-manufacturing_os}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    container_name: mos-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    volumes:
+      - mos_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
 volumes:
-  mes-data:
+  mos_pgdata:
+  mos_redisdata:
