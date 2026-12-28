@@ -16,7 +16,7 @@
     "dev:api": "npm --workspace @mos/api run start:dev",
     "dev:web": "npm --workspace @mos/web run dev",
     "build": "npm --workspace @mos/api run build && npm --workspace @mos/web run build",
-    "test": "npm --workspace @mos/api run test",
+    "test": "npm --workspace @mos/api run test && npm --workspace @mos/api run test:e2e",
     "db:up": "docker compose up -d postgres redis",
     "db:down": "docker compose down",
     "db:migrate": "npm --workspace @mos/api run prisma:migrate",

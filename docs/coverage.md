@@ -14,12 +14,15 @@ passing) and a `PORT=4071` HTTP smoke test.
 |---|---|---|---|
 | 1.1 | Organization model (name, code, subscription) | done | `apps/api/src/seed.js` |
 | 1.2 | Site model (org, code, address) | done | `apps/api/src/seed.js` |
-| 1.3 | User membership: user → org + siteIds | done | `apps/api/src/auth.js` |
-| 1.4 | Org isolation on every service read/write (`scopeOrg`) | done | `apps/api/src/auth.js`, `apps/api/src/services.js`; tests `auth.test.js`, `http.test.js` |
-| 1.5 | Site authorization (`assertSiteAccess` / `canViewSite`) | done | `apps/api/src/auth.js`; tests `auth.test.js`, `masters.test.js` |
-| 1.6 | Super Admin platform-only (no production records in any list/single read) | done | `apps/api/src/server.js` (`visible()`); test `apps/api/test/http.test.js` |
-| 1.7 | Subscription plans / billing | partial | plan values in `packages/shared-types/index.js`; Super Admin can update subscription plan/status/seats (`PATCH /api/organizations/:id/subscription`); no billing/invoicing or payments |
-| 1.8 | Rate limiting / auth-failure auditing | done | `apps/api/src/server.js` (5 failed logins/IP/10 min → 429; `LOGIN_FAILED` audit record); `http.test.js` |
+| 1.3 | User membership: user → org + siteIds | done | v2: `packages/shared/src/index.ts` + `apps/api/prisma/seed.ts` |
+| 1.4 | Org isolation on every service read/write (`scopeOrg`) | done (v2 helpers + guards; resource modules milestone 3) | v2: `packages/shared/src/index.ts`, `apps/api/src/auth/guards.ts`; tests `src/auth/scope.spec.ts`, `src/auth/guards.spec.ts` |
+| 1.5 | Site authorization (`assertSiteAccess` / `canViewSite`) | done (v2 helpers; resource modules milestone 3) | v2: `packages/shared/src/index.ts`; tests `src/auth/scope.spec.ts`, `src/auth/guards.spec.ts` |
+| 1.6 | Super Admin platform-only (no production records in any list/single read) | partial | v2: `scopeOrg` rejects SUPER_ADMIN from org-scoped reads; resource list endpoints land in milestone 3 |
+| 1.7 | Subscription plans / billing | partial | plan values in `packages/shared/src/index.ts`; no billing/invoicing or payments |
+| 1.8 | Rate limiting / auth-failure auditing | done | v2: `apps/api/src/auth/auth.service.ts` (5 failed logins/IP/10 min → 429); tests `src/auth/auth.service.spec.ts`, `test/auth.e2e-spec.ts` |
+| 1.9 | Real auth: bcrypt + JWT `POST /auth/login`, `GET /auth/me` | done | v2: `apps/api/src/auth/*`; tests `test/auth.e2e-spec.ts` (8 tests, real Postgres) |
+| 1.10 | Dependency-aware `GET /health` (Postgres + Redis) | done | v2: `apps/api/src/health/*`; tests `src/health/*.spec.ts` |
+| 1.11 | Web login via API, protected `/dashboard`, no local password check | done | v2: `apps/web/src/lib/api.ts`, `apps/web/src/app/login/page.tsx`, `apps/web/src/app/dashboard/page.tsx` |
 
 ## 2. Master data
 
@@ -162,22 +165,32 @@ passing) and a `PORT=4071` HTTP smoke test.
 | 13.1 | Domain events emitted on workflow changes | done | `apps/api/src/services.js` (`emit`) |
 | 13.2 | Worker consuming events (in-process + polling) | done | `apps/worker/index.js` |
 | 13.3 | Validation (required / positive / numeric) | done | `packages/validation/index.js` |
-| 13.4 | RBAC permission map | done | `packages/permissions/index.js` |
-| 13.5 | Atomic persistence to `data/db.json` | done | `apps/api/src/store.js` (`save`) |
+| 13.4 | RBAC permission map | done | v2: `packages/shared/src/index.ts` (`ROLE_PERMISSIONS`, `hasPermission`); tests `src/auth/guards.spec.ts` |
+| 13.5 | Atomic persistence to `data/db.json` | done (v1 only) | `apps/api/src/store.js` (`save`) |
 | 13.6 | Database schema documentation | done | `database/schema.md` |
 | 13.7 | Business-rules documentation | done | `docs/business-rules.md` |
-| 13.8 | PostgreSQL + NestJS production stack | missing | intentional: zero-dependency Node slice; schema maps to intended tables |
-| 13.9 | Automated tests per module (split) | done | 12 files in `apps/api/test/` (40 tests) |
+| 13.8 | PostgreSQL + NestJS production stack | partial (v2 milestone 2) | NestJS + Prisma + PostgreSQL + Redis live; first migration applied, auth done. Resource modules, WebSockets and BullMQ worker are milestones 3 |
+| 13.9 | Automated tests per module (split) | done | v2: 5 unit suites (28 tests) + 1 e2e suite (8 tests, real Postgres) |
+| 13.10 | Prisma migration + seed (opt-in) | done | `apps/api/prisma/migrations/*_init` applied; `apps/api/prisma/seed.ts` idempotent, `SEED_ON_START=true` only |
 
 ## Still partial or missing
+
+Milestone 2 (v2, branch `v2`) is complete: first Prisma migration applied,
+bcrypt + JWT auth, guards, dependency-aware health, web login via API,
+protected dashboard, loopback-bound compose ports, auth/tenancy tests ported
+to Jest. Remaining work is milestone 3 to 5.
 
 Partial: production lines as a separate model (2.5); inspection work-order
 validation (8.7); platform monitoring depth (11.4); subscription/billing — no
 invoicing or payments (1.7); organization create by Super Admin — update only
-(11.2).
-Missing: email notifications; PostgreSQL/NestJS production stack (13.8).
-Production-ready in this slice: `GET /health`, security headers, structured
-request logging, login rate limiting + auth-failure audit, `MES_DB_FILE` /
-`SEED_ON_START` env config, graceful SIGTERM/SIGINT shutdown, Docker/Compose,
-`scripts/backup.sh` (restore = extract backup over `data/db.json` while
-stopped).
+(11.2); Super Admin platform-only list/single enforcement on resource
+endpoints (1.6, lands with milestone 3 resource modules); v2 resource
+modules (BOM, work orders, inventory, quality, costing, planning, analytics)
+not yet ported (rows 2 to 12 describe the v1 implementation still on disk).
+Missing: email notifications; WebSocket gateway; BullMQ worker; Next.js port
+of the v1 MES screens (milestone 4); CI on `v2`.
+Production-ready in this slice: `GET /health` (Postgres + Redis probes),
+security headers, structured request logging, login rate limiting,
+`MES_DB_FILE` / `SEED_ON_START` env config, graceful SIGTERM/SIGINT shutdown,
+Docker/Compose, `scripts/backup.sh` (restore = extract backup over
+`data/db.json` while stopped).

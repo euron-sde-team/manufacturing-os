@@ -6,42 +6,32 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { login } from '@/lib/api';
 
-// Demo accounts (seeded only when SEED_ON_START=true). The login endpoint
-// arrives in milestone 2; for now submitting validates locally and shows
-// the next milestone state, but the form keeps the real field contract.
-const DEMO_ACCOUNTS = [
-  { label: 'Super Admin', email: 'superadmin@euron.one', password: 'SuperAdmin@123' },
-  { label: 'Org Admin', email: 'admin@alpha.test', password: 'Password@123' },
-  { label: 'Production Manager', email: 'manager@alpha.test', password: 'Password@123' },
-  { label: 'Operator', email: 'operator@alpha.test', password: 'Password@123' },
-];
-
+// Real sign-in: credentials go to POST /auth/login (bcrypt + JWT on the
+// API). Nothing is validated against a local password list.
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState(DEMO_ACCOUNTS[1].email);
-  const [password, setPassword] = useState(DEMO_ACCOUNTS[1].password);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  function fillDemo(account: (typeof DEMO_ACCOUNTS)[number]) {
-    setEmail(account.email);
-    setPassword(account.password);
-    setError(null);
-  }
-
-  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!email.trim() || !password) {
       setError('Email and password are required.');
       return;
     }
-    if (!DEMO_ACCOUNTS.some((a) => a.email === email && a.password === password)) {
-      setError('Invalid credentials. Pick a demo account below.');
-      return;
+    setBusy(true);
+    setError(null);
+    try {
+      await login(email.trim(), password);
+      router.push('/dashboard');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign in failed.');
+      setBusy(false);
     }
-    // Milestone 2 wires POST /auth/login (Bearer JWT). Until then, the
-    // form validates locally and routes to the dashboard placeholder.
-    router.push('/dashboard');
   }
 
   return (
@@ -55,13 +45,14 @@ export default function LoginPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={onSubmit} className="space-y-4" noValidate>
+          <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
                 autoComplete="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -72,6 +63,7 @@ export default function LoginPage() {
                 id="password"
                 type="password"
                 autoComplete="current-password"
+                required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -81,28 +73,10 @@ export default function LoginPage() {
                 {error}
               </p>
             )}
-            <Button type="submit" className="w-full">
-              Sign in
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy ? 'Signing in…' : 'Sign in'}
             </Button>
           </form>
-          <div className="mt-6 space-y-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Demo accounts
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {DEMO_ACCOUNTS.map((account) => (
-                <Button
-                  key={account.email}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fillDemo(account)}
-                >
-                  {account.label}
-                </Button>
-              ))}
-            </div>
-          </div>
         </CardContent>
       </Card>
     </main>

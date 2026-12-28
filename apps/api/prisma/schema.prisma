@@ -184,7 +184,6 @@ enum MrpRunStatus {
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
-  passwordSalt String
   passwordHash String
   name         String
   role         Role
@@ -199,6 +198,7 @@ model User {
 
 model Organization {
   id        String    @id @default(cuid())
+  code      String    @unique
   name      String
   industry  String    @default("")
   currency  String    @default("INR")
@@ -211,13 +211,14 @@ model Organization {
 model Site {
   id        String   @id @default(cuid())
   orgId     String
+  code      String
   name      String
   address   String   @default("")
   status    String   @default("ACTIVE")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([orgId, name])
+  @@unique([orgId, code])
   @@index([orgId])
 }
 

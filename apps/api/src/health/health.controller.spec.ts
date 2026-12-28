@@ -1,17 +1,18 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { HealthController } from './health.controller';
 
-describe('HealthController', () => {
-  let controller: HealthController;
+function makeController(report: { status: 'ok' | 'down'; postgres: 'up' | 'down'; redis: 'up' | 'down' }) {
+  return new HealthController({ check: jest.fn().mockResolvedValue(report) } as never);
+}
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [HealthController],
-    }).compile();
-    controller = module.get<HealthController>(HealthController);
+describe('HealthController', () => {
+  it('returns the report when both dependencies are up', async () => {
+    const controller = makeController({ status: 'ok', postgres: 'up', redis: 'up' });
+    await expect(controller.check()).resolves.toEqual({ status: 'ok', postgres: 'up', redis: 'up' });
   });
 
-  it('reports ok without authentication', () => {
-    expect(controller.check()).toEqual({ status: 'ok' });
+  it('throws 503 naming the failing dependency', async () => {
+    const controller = makeController({ status: 'down', postgres: 'down', redis: 'up' });
+    await expect(controller.check()).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });
