@@ -13,8 +13,7 @@
     "start": "node apps/api/src/server.js",
     "worker": "node apps/worker/index.js",
     "test": "node --test apps/api/test/*.test.js",
-    "test:api": "node --test apps/api/test/*.test.js",
-    "assets": "node scripts/gen-brand-assets.mjs"
+    "test:api": "node --test apps/api/test/*.test.js"
   },
   "license": "MIT"
 }
