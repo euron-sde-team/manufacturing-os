@@ -8,6 +8,10 @@ import { MastersModule } from './masters/masters.module';
 import { BomModule } from './bom/bom.module';
 import { RoutingsModule } from './routings/routings.module';
 import { PlanningModule } from './planning/planning.module';
+import { InventoryModule } from './inventory/inventory.module';
+import { WorkOrdersModule } from './work-orders/work-orders.module';
+import { QualityModule } from './quality/quality.module';
+import { CostingModule } from './costing/costing.module';
 
 @Module({
   imports: [
@@ -20,6 +24,10 @@ import { PlanningModule } from './planning/planning.module';
     BomModule,
     RoutingsModule,
     PlanningModule,
+    InventoryModule,
+    WorkOrdersModule,
+    QualityModule,
+    CostingModule,
   ],
 })
 export class AppModule {}

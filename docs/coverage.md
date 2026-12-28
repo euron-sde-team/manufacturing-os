@@ -40,10 +40,10 @@ passing) and a `PORT=4071` HTTP smoke test.
 | # | Feature / rule | Status | File |
 |---|---|---|---|
 | 3.1 | Released BOM is immutable | done (v2) | v2: `apps/api/src/bom/*` (DRAFT-only edits, release once); tests `src/bom/bom.service.spec.ts`, `test/bom.e2e-spec.ts` |
-| 3.2 | Obsolete BOM cannot be used for new WOs | partial (v2) | v2: `obsolete` endpoint exists; enforcement lands with the work-order module (milestone 4) |
-| 3.3 | Work order pins specific released BOM + routing revisions | missing (v2) | Work-order module not yet ported (milestone 4) |
+| 3.2 | Obsolete BOM cannot be used for new WOs | done (v2) | v2: `apps/api/src/work-orders/*` (obsolete BOM rejected at WO creation); tests `src/work-orders/work-orders.service.spec.ts` |
+| 3.3 | Work order pins specific released BOM + routing revisions | done (v2) | v2: `apps/api/src/work-orders/*` (pins `bomRevision`/`routingRevision` on release; copies routing operations); tests as above |
 | 3.4 | BOM explosion multi-level with scrap factor | done (v2) | v2: `apps/api/src/bom/bom.service.ts` (`explode`), multi-level in `apps/api/src/planning/planning.service.ts`; tests `src/bom/bom.service.spec.ts`, `test/bom.e2e-spec.ts`, `test/planning.e2e-spec.ts` |
-| 3.5 | Routing labour/machine rates used by costing | partial (v2) | v2: `apps/api/src/routings/*` stores rates; costing module not yet ported (milestone 4) |
+| 3.5 | Routing labour/machine rates used by costing | done (v2) | v2: `apps/api/src/costing/*` (estimate uses routing labour/machine rates); tests `src/costing/costing.service.spec.ts` |
 
 ## 4. Planning & MRP
 
@@ -61,68 +61,68 @@ passing) and a `PORT=4071` HTTP smoke test.
 
 | # | Feature / rule | Status | File |
 |---|---|---|---|
-| 5.1 | Lifecycle state machine (DRAFT→…→CLOSED, ON_HOLD, CANCELLED) | done | `packages/shared-types/index.js` (`WO_TRANSITIONS`), `domain.assertWoTransition`, `services.transitionWorkOrder`; `work-orders.test.js` |
-| 5.2 | Release gate: prerequisites (material availability) | done | `services.transitionWorkOrder` release branch; `work-orders.test.js` |
-| 5.3 | Authorised release exception (`override`, audited) | done | `services.transitionWorkOrder`; `work-orders.test.js` |
-| 5.4 | Operations start only in sequence | done | `services.startOperation`; `work-orders.test.js` |
-| 5.5 | Quantity reports bounded by remaining authorised qty | done | `services.reportProduction`; `work-orders.test.js` |
-| 5.6 | Completed operation immutable | done | `services.reportProduction`; `work-orders.test.js` |
-| 5.7 | Auto-reserve materials on release / on demand | done | `services.autoReserveWorkOrder`; `inventory.test.js` |
-| 5.8 | Work-order history / audit trail | done | `domain.audit`, `GET /api/work-orders/:id` (history); `analytics.test.js` |
-| 5.9 | Work-order detail (operations, reports, history) | done | `server.js` (`GET /api/work-orders/:id`) |
+| 5.1 | Lifecycle state machine (DRAFT→…→CLOSED, ON_HOLD, CANCELLED) | done (v2) | v2: `apps/api/src/work-orders/*` (`WO_TRANSITIONS`); tests `src/work-orders/work-orders.service.spec.ts`, `test/work-orders.e2e-spec.ts` |
+| 5.2 | Release gate: prerequisites (material availability) | done (v2) | v2: `work-orders.service.ts` release branch via `InventoryService.assertReleaseStock`; tests as above |
+| 5.3 | Authorised release exception (`override`, audited) | done (v2) | v2: `work-orders.service.ts` (override waives only the material gate, audited); tests as above |
+| 5.4 | Operations start only in sequence | done (v2) | v2: `work-orders.service.ts` (`startOperation` predecessor check); tests as above |
+| 5.5 | Quantity reports bounded by remaining authorised qty | done (v2) | v2: `work-orders.service.ts` (`reportProduction` cap); tests `src/work-orders/work-orders.service.spec.ts`, `test/work-orders.e2e-spec.ts` |
+| 5.6 | Completed operation immutable | done (v2) | v2: `work-orders.service.ts` (COMPLETED operation refuses further reports); tests as above |
+| 5.7 | Auto-reserve materials on release / on demand | done (v2) | v2: `work-orders.service.ts` (`autoReserveWorkOrder` via `InventoryService.reserveStock`); tests as above |
+| 5.8 | Work-order history / audit trail | done (v2) | v2: `apps/api/src/common/audit.ts` + audit calls in `work-orders.service.ts` |
+| 5.9 | Work-order detail (operations, reports, history) | done (v2) | v2: `work-orders.controller.ts` `GET /work-orders/:id` |
 
 ## 6. Inventory (ledger)
 
 | # | Feature / rule | Status | File |
 |---|---|---|---|
-| 6.1 | Balances derived from immutable `stockMovements` ledger | done | `domain.stockOnHand`, `domain.postMovement`; `inventory.test.js` |
-| 6.2 | No arbitrary quantity edits (ledger-only) | done | no quantity-edit endpoint in `server.js` |
-| 6.3 | Receive | done | `services.receiveStock`; `inventory.test.js` |
-| 6.4 | Reserve with availability check (onHand − active reservations) | done | `services.reserveStock`; `inventory.test.js` |
-| 6.5 | Issue consumes reservations FIFO, transactional rollback | done | `services.issueStock`, `domain.withTransaction`; `inventory.test.js` |
-| 6.6 | Adjustment requires reason | done | `services.adjustStock`; `inventory.test.js` |
-| 6.7 | Transfer posts paired OUT/IN movements | done | `services.transferStock`; `inventory.test.js` |
-| 6.8 | Batch-level stock view | done | `domain.batchStock`, `services.batchStockForProduct`, `GET /api/inventory/batches`; `inventory.test.js` |
-| 6.9 | Reorder point / min-max stock alerts | done | `services.lowStockReport`, `GET /api/inventory/low-stock`; `inventory.test.js` |
-| 6.10 | Stock issue without reservation | done | `services.issueStock` (reservations only consumed when present); `inventory.test.js` |
-| 6.11 | Expiry / FEFO rules | done | `services.expiryReport`, `services.fefoSuggestion`, `GET /api/inventory/expiry`, `GET /api/inventory/fefo`; expiry carried through ledger movements; `production-readiness.test.js` |
-| 6.12 | Cycle counting | done | `services.runCycleCount` (variance corrected via ledger adjustment, never a stock edit), `POST /api/inventory/cycle-count`; `production-readiness.test.js` |
+| 6.1 | Balances derived from immutable `stockMovements` ledger | done (v2) | v2: `apps/api/src/common/stock.ts` + `apps/api/src/inventory/*` (`postMovement`, `stockOnHand`); tests `src/inventory/inventory.service.spec.ts`, `test/inventory.e2e-spec.ts` |
+| 6.2 | No arbitrary quantity edits (ledger-only) | done (v2) | v2: no quantity-edit endpoint; all changes post ledger movements |
+| 6.3 | Receive | done (v2) | v2: `inventory.service.ts` (`receiveStock`); tests as above |
+| 6.4 | Reserve with availability check (onHand − active reservations) | done (v2) | v2: `inventory.service.ts` (`reserveStock`); tests as above |
+| 6.5 | Issue consumes reservations FIFO | done (v2) | v2: `inventory.service.ts` (`issueStock` consumes ACTIVE reservations oldest-first); tests as above |
+| 6.6 | Adjustment requires reason | done (v2) | v2: `inventory.service.ts` (`adjustStock` by delta, reason required); tests as above |
+| 6.7 | Transfer posts paired OUT/IN movements | done (v2) | v2: `inventory.service.ts` (`transferStock`); tests as above |
+| 6.8 | Batch-level stock view | done (v2) | v2: `inventory.controller.ts` `GET /inventory/batches`; tests `src/inventory/inventory.service.spec.ts` |
+| 6.9 | Reorder point / min-max stock alerts | done (v2) | v2: `inventory.controller.ts` `GET /inventory/low-stock`; tests as above |
+| 6.10 | Stock issue without reservation | done (v2) | v2: `inventory.service.ts` (availability check against onHand − reserved); tests as above |
+| 6.11 | Expiry / FEFO rules | done (v2) | v2: `inventory.controller.ts` `GET /inventory/expiry`, `GET /inventory/fefo`; tests as above |
+| 6.12 | Cycle counting | done (v2) | v2: `inventory.controller.ts` `POST /inventory/cycle-count` (variance corrected via ledger adjustment); tests as above |
 
 ## 7. Shop floor
 
 | # | Feature / rule | Status | File |
 |---|---|---|---|
-| 7.1 | Start / complete operations | done | `services.startOperation`, `services.completeOperation`; `work-orders.test.js` |
-| 7.2 | Production reports (good / rejected / rework / scrap, hours) | done | `services.reportProduction`; `work-orders.test.js` |
-| 7.3 | Downtime recording | done | `services.recordDowntime`; `shopfloor.test.js` |
-| 7.4 | Machine status change | done | `services.setMachineStatus`; `masters.test.js` |
-| 7.5 | OEE = availability × performance × quality | done | `domain.computeOee`, `GET /api/oee`; `shopfloor.test.js` |
-| 7.6 | Work-centre / line capacity utilization | done | `domain.workCenterUtilization`, `GET /api/capacity`; `analytics.test.js` |
-| 7.7 | Downtime categorisation & reasons | done | `services.recordDowntime` validates `DOWNTIME_CATEGORIES`; `shopfloor.test.js` |
-| 7.8 | Andon / kanban boards | done | `services.kanbanBoard`, `GET /api/kanban`, kanban view in `app.js` (`work-orders`, `woMode`); `production-readiness.test.js` |
+| 7.1 | Start / complete operations | done (v2) | v2: `work-orders.service.ts` (`startOperation`, `completeOperation`); tests `src/work-orders/work-orders.service.spec.ts`, `test/work-orders.e2e-spec.ts` |
+| 7.2 | Production reports (good / rejected / rework / scrap, hours) | done (v2) | v2: `work-orders.service.ts` (`reportProduction`); tests as above |
+| 7.3 | Downtime recording | done (v2) | v2: `work-orders.service.ts` (`recordDowntime`); tests as above |
+| 7.4 | Machine status change | done (v2) | v2: `apps/api/src/masters/*` (status change audited); tests `src/masters/masters.service.spec.ts` |
+| 7.5 | OEE = availability × performance × quality | done (v2) | v2: `work-orders.service.ts` (`computeOee`, `GET /work-orders/oee`); tests as above |
+| 7.6 | Work-centre / line capacity utilization | done (v2) | v2: `apps/api/src/planning/*` (`workCenterUtilization`); unit-covered via capacityCheck |
+| 7.7 | Downtime categorisation & reasons | done (v2) | v2: `work-orders/dto/work-order.dto.ts` (`RecordDowntimeDto` enum validation); tests as above |
+| 7.8 | Andon / kanban boards | done (v2) | v2: `work-orders.service.ts` (`kanban`), `GET /work-orders-kanban`; tests `test/work-orders.e2e-spec.ts` |
 
 ## 8. Quality
 
 | # | Feature / rule | Status | File |
 |---|---|---|---|
-| 8.1 | Inspection plans with parameter min/max (create endpoint) | done | `services.createInspectionPlan`, `POST /api/inspection-plans`; `quality.test.js` |
-| 8.2 | Inspection evaluation → PASS / FAIL | done | `domain.evaluateInspection`; `quality.test.js` |
-| 8.3 | Failed inspection auto-creates NCR + quarantine | done | `services.performInspection`; `quality.test.js` |
-| 8.4 | NCR disposition (ACCEPT/REJECT/REWORK/SCRAP/CONDITIONAL_ACCEPT) | done | `services.disposeNcr`; `quality.test.js` |
-| 8.5 | CAPA lifecycle: create → verify → close (close blocked unverified) | done | `services.createCapa`, `verifyCapa`, `closeCapa`; `quality.test.js` |
-| 8.6 | CAPA auto-creation from NCR | done | `services.createCapaFromNcr`, `POST /api/ncrs/:id/capa`; `quality.test.js` |
-| 8.7 | Inspection against work order / lot | partial | `performInspection` accepts `workOrderId` but never validates it |
+| 8.1 | Inspection plans with parameter min/max (create endpoint) | done (v2) | v2: `apps/api/src/quality/*` (`createInspectionPlan`); tests `src/quality/quality.service.spec.ts`, `test/quality.e2e-spec.ts` |
+| 8.2 | Inspection evaluation → PASS / FAIL | done (v2) | v2: `quality.service.ts` (`evaluateInspection`/`evaluateMeasurement`); tests as above |
+| 8.3 | Failed inspection auto-creates NCR + quarantine | done (v2) | v2: `quality.service.ts` (`performInspection`); tests as above |
+| 8.4 | NCR disposition (ACCEPT/REJECT/REWORK/SCRAP/CONDITIONAL_ACCEPT) | done (v2) | v2: `quality.service.ts` (`disposeNcr`, REWORK stays open, others close); tests as above |
+| 8.5 | CAPA lifecycle: create → verify → close (close blocked unverified) | done (v2) | v2: `quality.service.ts` (`createCapa`, `verifyCapa`, `closeCapa`); tests as above |
+| 8.6 | CAPA auto-creation from NCR | done (v2) | v2: `quality.service.ts` (`createCapaFromNcr`, refuses closed NCRs and duplicate open CAPAs); tests as above |
+| 8.7 | Inspection against work order / lot | partial (v2) | v2: `performInspection` accepts `workOrderId`/`batchNo` but does not validate the work order |
 | 8.8 | SPC / control charts | done | `domain.spcChart` (mean, sample σ, 3σ LCL/UCL, out-of-control flags), `services.spcReport`, `GET /api/spc`; `production-readiness.test.js` |
 
 ## 9. Costing
 
 | # | Feature / rule | Status | File |
 |---|---|---|---|
-| 9.1 | Cost estimate from BOM + routing rates | done | `domain.estimateCost`, `services.estimateWorkOrderCost`; `costing.test.js` |
-| 9.2 | Actual cost from issued materials + reported hours | done | `domain.calculateActualCost`, `services.calculateWorkOrderCost`; `costing.test.js` |
-| 9.3 | Variance = actual − estimate | done | `domain.costVariance`; `costing.test.js` |
-| 9.4 | Cost sheet persistence + approval | done | `services.approveCost`, `POST /api/cost-sheets/:id/approve`; `costing.test.js` |
-| 9.5 | Costing view in UI | done | `apps/web/public/app.js` (`costing`) |
+| 9.1 | Cost estimate from BOM + routing rates | done (v2) | v2: `apps/api/src/costing/*` (`estimateWorkOrderCost`, released BOM/routing, 10% overhead); tests `src/costing/costing.service.spec.ts` |
+| 9.2 | Actual cost from issued materials + reported hours | done (v2) | v2: `costing.service.ts` (`calculateWorkOrderCost`, OUT movements + reports at ₹500/₹300 rates); tests as above |
+| 9.3 | Variance = actual − estimate | done (v2) | v2: `costing.service.ts` (variance vs latest ESTIMATE sheet); tests as above |
+| 9.4 | Cost sheet persistence + approval | done (v2) | v2: `costing.service.ts` (`approveCost`, COST_ACCOUNTANT/ORG_ADMIN only, once); tests as above |
+| 9.5 | Costing view in UI | missing (v2) | Milestone 6 Next.js port |
 
 ## 10. Analytics & dashboard
 
@@ -169,31 +169,29 @@ passing) and a `PORT=4071` HTTP smoke test.
 | 13.5 | Atomic persistence to `data/db.json` | done (v1 only) | `apps/api/src/store.js` (`save`) |
 | 13.6 | Database schema documentation | done | `database/schema.md` |
 | 13.7 | Business-rules documentation | done | `docs/business-rules.md` |
-| 13.8 | PostgreSQL + NestJS production stack | partial (v2 milestone 3) | NestJS + Prisma + PostgreSQL + Redis live; first migration applied, auth done, milestone-3 resource modules (products, masters, BOM, routings, planning) done. Work orders, inventory, quality, costing, WebSockets and BullMQ worker remain |
-| 13.9 | Automated tests per module (split) | done | v2: 10 unit suites (47 tests) + 4 e2e suites (21 tests, real Postgres): products, masters, BOM, routings, planning, auth |
+| 13.8 | PostgreSQL + NestJS production stack | partial (v2 milestone 4) | NestJS + Prisma + PostgreSQL + Redis live; resource modules done through milestone 4 (products, masters, BOM, routings, planning, inventory, work orders, quality, costing). WebSockets and BullMQ worker remain (milestone 5) |
+| 13.9 | Automated tests per module (split) | done | v2: 14 unit suites (70 tests) + 7 e2e suites (27 tests, real Postgres): products, masters, BOM, routings, planning, inventory, work orders, quality, costing, auth |
 | 13.10 | Prisma migration + seed (opt-in) | done | `apps/api/prisma/migrations/*_init` applied; `apps/api/prisma/seed.ts` idempotent, `SEED_ON_START=true` only |
 
 ## Still partial or missing
 
-Milestone 3 (v2, branch `v2`) is complete: master-data modules (products,
-BOM revisions, routings, work centres, machines, warehouses) and
-planning/MRP ported from the v1 rules in git history, every query scoped by
-org/site, with per-module Jest unit and e2e tests. Verified: `npm test`
-(47 tests), `npm run test:e2e` (21 tests, real Postgres), `npm run build`,
-live smoke on port 3071 (health 200, login 201, unauthenticated 401).
-Remaining work is milestones 4 to 6.
+Milestones 3 and 4 (v2, branch `v2`) are complete: master-data modules
+(products, BOM revisions, routings, work centres, machines, warehouses),
+planning/MRP, inventory (ledger-only), work orders + shop floor, quality and
+costing ported from the v1 rules in git history, every query scoped by
+org/site, with per-module Jest unit and e2e tests. Verified: unit suites
+(70 tests) and e2e suites (27 tests, real Postgres).
+Remaining work is milestones 5 and 6.
 
 Partial: production lines as a separate model (2.5); inspection work-order
 validation (8.7); platform monitoring depth (11.4); subscription/billing — no
 invoicing or payments (1.7); organization create by Super Admin — update only
 (11.2); Super Admin platform-only single-read enforcement on resource
-endpoints (1.6); obsolete-BOM enforcement at work-order creation (3.2) and
-routing rates feeding costing (3.5), both land with the work-order/costing
-modules; work-centre utilization e2e coverage (4.6, unit only); departments,
-production lines, vendors and customers as v2 modules (2.4-2.6 v1 only).
-Missing: work orders, inventory, quality, costing, analytics modules
-(milestone 4); WebSocket gateway and BullMQ worker (milestone 5); Next.js
-port of the v1 MES screens; CI on `v2`; email notifications.
+endpoints (1.6); work-centre utilization e2e coverage (4.6, unit only);
+departments, production lines, vendors and customers as v2 modules
+(2.4-2.6 v1 only); analytics module (10.x v1 only).
+Missing: WebSocket gateway and BullMQ worker (milestone 5); Next.js port of
+the v1 MES screens; CI on `v2`; email notifications.
 Production-ready in this slice: `GET /health` (Postgres + Redis probes),
 security headers, structured request logging, login rate limiting,
 `MES_DB_FILE` / `SEED_ON_START` env config, graceful SIGTERM/SIGINT shutdown,
