@@ -85,15 +85,17 @@ function drawDashboardCharts() {
 
 async function loadAll() {
   try {
-    const [me, dash, products, sites, wos, plans, inventory, machines, boms, routings, warehouses, ncrs, iplans, lowStock, capas, inspections, capacity] = await Promise.all([
-      api('/api/auth/me'), api('/api/dashboard?orgId=' + (state.user?.orgId || '')).catch(() => null),
+    const me = await api('/api/auth/me');
+    const orgId = me.orgId || '';
+    const [dash, products, sites, wos, plans, inventory, machines, boms, routings, warehouses, ncrs, iplans, lowStock, capas, inspections, capacity] = await Promise.all([
+      api('/api/dashboard?orgId=' + orgId).catch(() => null),
       api('/api/products').catch(() => []), api('/api/sites').catch(() => []), api('/api/work-orders').catch(() => []),
-      api('/api/plans').catch(() => []), api('/api/inventory?orgId=' + (state.user?.orgId || '')).catch(() => []),
+      api('/api/plans').catch(() => []), api('/api/inventory?orgId=' + orgId).catch(() => []),
       api('/api/machines').catch(() => []), api('/api/boms').catch(() => []), api('/api/routings').catch(() => []),
       api('/api/warehouses').catch(() => []), api('/api/ncrs').catch(() => []), api('/api/inspection-plans').catch(() => []),
-      api('/api/inventory/low-stock?orgId=' + (state.user?.orgId || '')).catch(() => []),
+      api('/api/inventory/low-stock?orgId=' + orgId).catch(() => []),
       api('/api/capas').catch(() => []), api('/api/inspections').catch(() => []),
-      api('/api/capacity?orgId=' + (state.user?.orgId || '')).catch(() => []),
+      api('/api/capacity?orgId=' + orgId).catch(() => []),
     ]);
     state.user = me; state.data = { dash, products, sites, wos, plans, inventory, machines, boms, routings, warehouses, ncrs, iplans, lowStock, capas, inspections, capacity };
     if (me.role === 'SUPER_ADMIN') state.data.platform = await api('/api/platform/overview').catch(() => null);

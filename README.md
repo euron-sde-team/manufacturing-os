@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="docs/assets/banner.svg" alt="ManufacturingOS: multi-tenant manufacturing execution system, plan → MRP → work order → shop floor → quality → costing on one enforced path" width="100%">
+</p>
+
+<p align="center">
   <b><a href="#-quickstart">Quickstart</a></b> ·
   <b><a href="#-features">Features</a></b> ·
   <b><a href="#-architecture">Architecture</a></b> ·
@@ -45,10 +49,31 @@ plan → MRP → work order → reserve / release → execute → inspect → co
 > designed for local and demo use. See [Known limitations](#known-limitations)
 > before putting it on real production traffic.
 
+<h3 align="center">Built by the team behind Euron</h3>
+
+<p align="center">ManufacturingOS comes from the people who build these platforms. If you like how this repository is built, come and see what we build with it.</p>
+
+<p align="center">
+  <a href="https://euron.one"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/euron-dark.svg"><img src="docs/assets/brand/euron-light.svg" alt="Euron: learn the latest technologies from industry experts. Visit euron.one" width="31%"></picture></a>
+  <a href="https://euronsystems.com"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/euron-systems-dark.svg"><img src="docs/assets/brand/euron-systems-light.svg" alt="Euron Systems: the SaaS platform for educators and creators. Visit euronsystems.com" width="31%"></picture></a>
+  <a href="https://alphaeuron.com"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/alpha-euron-dark.svg"><img src="docs/assets/brand/alpha-euron-light.svg" alt="Alpha Euron: where school kids grow creativity and tech skills with AI. Visit alphaeuron.com" width="31%"></picture></a>
+</p>
+
+<p align="center">
+  <a href="https://www.instagram.com/euron_official"><img src="https://img.shields.io/badge/Instagram-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram"></a>
+  <a href="https://www.linkedin.com/company/euronone/posts/"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="LinkedIn"></a>
+  <a href="https://x.com/euron712"><img src="https://img.shields.io/badge/X-000000?style=flat-square&logo=x&logoColor=white" alt="X"></a>
+  <a href="https://www.youtube.com/@Euron-official"><img src="https://img.shields.io/badge/YouTube-FF0000?style=flat-square&logo=youtube&logoColor=white" alt="YouTube"></a>
+  <a href="https://whatsapp.com/channel/0029VaeeJwq9RZAfPW9P2l07"><img src="https://img.shields.io/badge/WhatsApp_channel-25D366?style=flat-square&logo=whatsapp&logoColor=white" alt="WhatsApp channel"></a>
+</p>
+
+---
+
 ## 📚 Table of contents
 
 - [Why ManufacturingOS](#-why-manufacturingos)
 - [At a glance](#-at-a-glance)
+- [Screenshots](#️-screenshots)
 - [Features](#-features)
 - [Architecture](#-architecture)
 - [Tech stack](#-tech-stack)
@@ -99,6 +124,26 @@ nothing can silently disagree.
 | **Dependencies** | Zero. `node:http` and the standard library only. |
 | **Tests** | 40 passing, split per module in `apps/api/test/`. |
 | **License** | MIT |
+
+## 🖼️ Screenshots
+
+The screenshots below were captured from the real app in a headless browser against the
+seeded demo data.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshots/dashboard.png" alt="Management Dashboard"><br><sub><b>Dashboard.</b> Active work orders, rejection and inspection failure rates, low-stock materials.</sub></td>
+    <td width="50%"><img src="docs/assets/screenshots/work-orders.png" alt="Work Orders"><br><sub><b>Work Orders.</b> Lifecycle table with release-gate status and pinned BOM revision.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/screenshots/planning.png" alt="Production Planning and MRP"><br><sub><b>Planning &amp; MRP.</b> Create a plan, run the explosion, check work-centre capacity.</sub></td>
+    <td><img src="docs/assets/screenshots/inventory.png" alt="Materials and Inventory"><br><sub><b>Inventory.</b> Ledger-derived stock positions with receive, issue and reserve actions.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/screenshots/shopfloor.png" alt="Shop-Floor Terminal"><br><sub><b>Shop Floor.</b> Machine statuses, active work orders and downtime recording.</sub></td>
+    <td><img src="docs/assets/screenshots/quality.png" alt="Quality Management"><br><sub><b>Quality.</b> Inspection entry, open NCRs with quarantine, and CAPA tracking.</sub></td>
+  </tr>
+</table>
 
 ## ✨ Features
 

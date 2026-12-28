@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="t d">
+  <title id="t">ManufacturingOS</title>
+  <desc id="d">Multi-tenant manufacturing execution system: plan, MRP, work orders, inventory ledger, shop floor, quality and costing on one enforced path</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a0d14"/><stop offset="1" stop-color="#06160f"/></linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.035"/></pattern>
+  </defs>
+  <rect width="1280" height="320" rx="16" fill="url(#bg)"/>
+  <rect width="1280" height="320" rx="16" fill="url(#grid)"/>
+  <g font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="72" y="140" fill="#f0fdf4" font-size="56" font-weight="700" letter-spacing="-1.2">ManufacturingOS</text>
+    <text x="74" y="186" fill="#6ee7b7" font-size="21">Plan, MRP, work orders and the shop floor on one enforced path.</text>
+    <text x="74" y="246" font-family="JetBrains Mono, SFMono-Regular, Menlo, monospace" font-size="14" fill="#4d9e7d">immutable ledger  /  release gate  /  BOM revision pinning  /  zero dependencies</text>
+  </g>
+  <g transform="translate(850 58)" font-family="JetBrains Mono, SFMono-Regular, Menlo, monospace" font-size="13">
+    <g fill="#131a2b" stroke="#14532d"><rect width="340" height="42" rx="10"/><rect y="54" width="340" height="42" rx="10"/><rect y="108" width="340" height="42" rx="10"/><rect y="162" width="340" height="42" rx="10" stroke="#34d399"/></g>
+    <g fill="#d1fae5"><text x="18" y="26">production plan</text><text x="18" y="80">MRP run</text><text x="18" y="134">work order</text><text x="18" y="188">stock ledger</text></g>
+    <g text-anchor="end" fill="#86efac"><text x="322" y="26">approved</text><text x="322" y="80">netted</text><text x="322" y="134">released</text><text x="322" y="188" fill="#34d399">posted</text></g>
+  </g>
+</svg>
