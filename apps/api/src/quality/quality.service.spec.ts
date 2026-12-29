@@ -70,7 +70,8 @@ function makeFake() {
     },
     auditLog: { create: jest.fn(async () => ({})) },
   };
-  return { prisma, plans, inspections, ncrs, capas };
+  const events = { emit: jest.fn(async () => undefined) };
+  return { prisma, events, plans, inspections, ncrs, capas };
 }
 
 async function planWithThickness(svc: QualityService) {
@@ -92,8 +93,8 @@ describe('QualityService', () => {
   });
 
   it('performInspection auto-creates an OPEN NCR on FAIL and none on PASS', async () => {
-    const { prisma, ncrs } = makeFake();
-    const svc = new QualityService(prisma as never);
+    const { prisma, events, ncrs } = makeFake();
+    const svc = new QualityService(prisma as never, events as never);
     const plan = await planWithThickness(svc);
     const pass = await svc.performInspection(inspector, { planId: plan.id, results: [{ key: 'thickness', value: 1.5 }] } as never);
     expect(pass.status).toBe('PASSED');
@@ -112,8 +113,8 @@ describe('QualityService', () => {
   });
 
   it('disposeNcr: REWORK reopens, other dispositions close, closed NCRs refuse', async () => {
-    const { prisma, ncrs } = makeFake();
-    const svc = new QualityService(prisma as never);
+    const { prisma, events, ncrs } = makeFake();
+    const svc = new QualityService(prisma as never, events as never);
     const plan = await planWithThickness(svc);
     await svc.performInspection(inspector, { planId: plan.id, results: [{ key: 'thickness', value: 3 }] } as never);
     const rework = await svc.disposeNcr(manager, ncrs[0].id as string, { disposition: 'REWORK' } as never);
@@ -124,8 +125,8 @@ describe('QualityService', () => {
   });
 
   it('CAPA cannot close unverified; duplicate open CAPA for an NCR is refused', async () => {
-    const { prisma, ncrs } = makeFake();
-    const svc = new QualityService(prisma as never);
+    const { prisma, events, ncrs } = makeFake();
+    const svc = new QualityService(prisma as never, events as never);
     const plan = await planWithThickness(svc);
     await svc.performInspection(inspector, { planId: plan.id, results: [{ key: 'thickness', value: 3 }] } as never);
     const capa = await svc.createCapaFromNcr(manager, ncrs[0].id as string, {});
@@ -137,9 +138,18 @@ describe('QualityService', () => {
     expect(closed.status).toBe('CLOSED');
   });
 
+  it('failed inspection emits inspection.failed and ncr.created events', async () => {
+    const { prisma, events } = makeFake();
+    const svc = new QualityService(prisma as never, events as never);
+    const plan = await planWithThickness(svc);
+    const fail = await svc.performInspection(inspector, { planId: plan.id, results: [{ key: 'thickness', value: 3 }] } as never);
+    expect(events.emit).toHaveBeenCalledWith(inspector, expect.objectContaining({ type: 'inspection.failed', entityId: fail.id }));
+    expect(events.emit).toHaveBeenCalledWith(inspector, expect.objectContaining({ type: 'ncr.created', payload: expect.objectContaining({ inspectionId: fail.id }) }));
+  });
+
   it('spcChart computes mean/stdDev/control limits and flags outliers', async () => {
-    const { prisma } = makeFake();
-    const svc = new QualityService(prisma as never);
+    const { prisma, events } = makeFake();
+    const svc = new QualityService(prisma as never, events as never);
     const plan = await planWithThickness(svc);
     for (const v of [1.0, 1.1, 1.05, 1.15, 1.0, 1.1]) {
       await svc.performInspection(inspector, { planId: plan.id, results: [{ key: 'thickness', value: v }] } as never);

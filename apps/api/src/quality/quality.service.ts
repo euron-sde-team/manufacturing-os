@@ -7,6 +7,7 @@ import { audit } from '../common/audit';
 import { badRequest, duplicateCode, invalidState, unprocessable } from '../common/errors';
 import { numField, round2, toDecimal, toNumber } from '../common/numerics';
 import { canViewRecord, requireOrg, requireSite, resolveListOrg } from '../common/scope.helpers';
+import { EventsService } from '../events/events.service';
 import type {
   CreateCapaDto,
   CreateCapaFromNcrDto,
@@ -52,7 +53,10 @@ export function evaluateInspection(
  */
 @Injectable()
 export class QualityService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly events: EventsService,
+  ) {}
 
   async listInspectionPlans(user: AuthUser, query: { orgId?: string; siteId?: string; productId?: string }) {
     const orgId = resolveListOrg(user, query.orgId);
@@ -144,6 +148,22 @@ export class QualityService {
         toStatus: 'FAILED',
         details: `NCR ${ncr.id} created`,
       });
+      await this.events.emit(user, {
+        type: 'inspection.failed',
+        orgId: plan.orgId,
+        siteId: insp.siteId,
+        entityType: 'inspection',
+        entityId: insp.id,
+        payload: { ncrId: ncr.id, workOrderId: dto.workOrderId ?? null, defect: dto.defect ?? 'Inspection failed' },
+      });
+      await this.events.emit(user, {
+        type: 'ncr.created',
+        orgId: plan.orgId,
+        siteId: insp.siteId,
+        entityType: 'ncr',
+        entityId: ncr.id,
+        payload: { inspectionId: insp.id, workOrderId: dto.workOrderId ?? null, quarantined: !!dto.quarantine },
+      });
       return linked;
     }
     return insp;
@@ -190,6 +210,14 @@ export class QualityService {
       entityId: ncrId,
       action: 'DISPOSITION',
       toStatus: dto.disposition,
+    });
+    await this.events.emit(user, {
+      type: 'ncr.disposed',
+      orgId: ncr.orgId,
+      siteId: ncr.siteId,
+      entityType: 'ncr',
+      entityId: ncrId,
+      payload: { disposition: dto.disposition, status: updated.status },
     });
     return { ...updated, affectedQty: toNumber(updated.affectedQty) };
   }

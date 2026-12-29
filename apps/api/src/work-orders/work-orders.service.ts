@@ -9,6 +9,7 @@ import { numField, round2, toDecimal, toNumber } from '../common/numerics';
 import { availableQty } from '../common/stock';
 import { canViewRecord, requireOrg, requireSite, resolveListOrg } from '../common/scope.helpers';
 import { InventoryService } from '../inventory/inventory.service';
+import { EventsService } from '../events/events.service';
 import type {
   CreateWorkOrderDto,
   RecordDowntimeDto,
@@ -82,6 +83,7 @@ export class WorkOrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
+    private readonly events: EventsService,
   ) {}
 
   async listWorkOrders(
@@ -215,6 +217,14 @@ export class WorkOrdersService {
       toStatus: 'DRAFT',
       details: `BOM ${bom.code} rev ${bom.revision}, routing rev ${routing.revision}`,
     });
+    await this.events.emit(user, {
+      type: 'work_order.created',
+      orgId: dto.orgId,
+      siteId: dto.siteId,
+      entityType: 'workOrder',
+      entityId: wo.id,
+      payload: { number: wo.number, productId: product.id, quantity: toNumber(wo.quantity), status: 'DRAFT' },
+    });
     return decimalView(wo, [...WO_DECIMALS]);
   }
 
@@ -236,6 +246,7 @@ export class WorkOrdersService {
       // exception override waives only this material gate (logged below).
       await this.inventory.assertReleaseStock(wo.orgId, wo.siteId, wo.bomHeaderId, toNumber(wo.quantity));
     }
+    const from = wo.status;
     const updated = await this.prisma.workOrder.update({
       where: { id },
       data: {
@@ -248,9 +259,17 @@ export class WorkOrdersService {
       entityType: 'work_order',
       entityId: id,
       action: `TRANSITION_${to}`,
-      fromStatus: wo.status,
+      fromStatus: from,
       toStatus: to,
       details: opts.override ? 'released with authorized exception override' : '',
+    });
+    await this.events.emit(user, {
+      type: 'work_order.transitioned',
+      orgId: wo.orgId,
+      siteId: wo.siteId,
+      entityType: 'workOrder',
+      entityId: id,
+      payload: { from, to, override: !!opts.override },
     });
     return decimalView(updated, [...WO_DECIMALS]);
   }
@@ -392,6 +411,14 @@ export class WorkOrdersService {
       action: 'REPORT',
       details: `op ${op.seq}: good ${good}, rejected ${rejected}, rework ${rework}, scrap ${scrap}`,
     });
+    await this.events.emit(user, {
+      type: 'production.reported',
+      orgId: wo.orgId,
+      siteId: wo.siteId,
+      entityType: 'workOrder',
+      entityId: id,
+      payload: { seq: op.seq, goodQty: good, rejectedQty: rejected, reworkQty: rework, scrapQty: scrap },
+    });
     return { report: decimalView(report, ['goodQty', 'rejectedQty', 'reworkQty', 'scrapQty', 'laborHours', 'machineHours']), workOrder: decimalView(updatedWo, [...WO_DECIMALS]) };
   }
 
@@ -440,6 +467,14 @@ export class WorkOrdersService {
         durationMinutes: toDecimal(duration),
         reportedBy: user.id,
       },
+    });
+    await this.events.emit(user, {
+      type: 'downtime.recorded',
+      orgId: dto.orgId,
+      siteId: dto.siteId,
+      entityType: 'downtime',
+      entityId: event.id,
+      payload: { machineId: dto.machineId, workOrderId: dto.workOrderId ?? null, category: dto.category, durationMinutes: duration },
     });
     return decimalView(event, ['durationMinutes']);
   }

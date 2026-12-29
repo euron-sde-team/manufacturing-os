@@ -162,26 +162,30 @@ passing) and a `PORT=4071` HTTP smoke test.
 
 | # | Feature / rule | Status | File |
 |---|---|---|---|
-| 13.1 | Domain events emitted on workflow changes | done | `apps/api/src/services.js` (`emit`) |
-| 13.2 | Worker consuming events (in-process + polling) | done | `apps/worker/index.js` |
+| 13.1 | Domain events emitted on workflow changes | done | v2: `apps/api/src/events/events.service.ts` (`EventsService.emit`: persisted `DomainEvent` row + BullMQ `domain-events` enqueue, failures swallowed); emitted by work-orders (`work_order.created`, `work_order.transitioned`, `production.reported`, `downtime.recorded`), quality (`inspection.failed`, `ncr.created`, `ncr.disposed`) and inventory (`stock.movement`); tests `src/events/events.service.spec.ts`, `src/gateway/gateway.service.spec.ts` |
+| 13.2 | Worker consuming events (in-process + polling) | done | v2: `apps/worker/` — BullMQ `Worker` on the `domain-events` queue (`index.js`, `handle-event.js`, never throws); API-side mirror `src/gateway/events-consumer.ts` publishes to socket.io rooms; tests `apps/worker/handle-event.test.js` (3 tests) |
 | 13.3 | Validation (required / positive / numeric) | done | `packages/validation/index.js` |
 | 13.4 | RBAC permission map | done | v2: `packages/shared/src/index.ts` (`ROLE_PERMISSIONS`, `hasPermission`); tests `src/auth/guards.spec.ts` |
 | 13.5 | Atomic persistence to `data/db.json` | done (v1 only) | `apps/api/src/store.js` (`save`) |
 | 13.6 | Database schema documentation | done | `database/schema.md` |
 | 13.7 | Business-rules documentation | done | `docs/business-rules.md` |
-| 13.8 | PostgreSQL + NestJS production stack | partial (v2 milestone 4) | NestJS + Prisma + PostgreSQL + Redis live; resource modules done through milestone 4 (products, masters, BOM, routings, planning, inventory, work orders, quality, costing). WebSockets and BullMQ worker remain (milestone 5) |
-| 13.9 | Automated tests per module (split) | done | v2: 14 unit suites (70 tests) + 7 e2e suites (27 tests, real Postgres): products, masters, BOM, routings, planning, inventory, work orders, quality, costing, auth |
+| 13.8 | PostgreSQL + NestJS production stack | partial (v2 milestone 5) | NestJS + Prisma + PostgreSQL + Redis live; resource modules done through milestone 4; WebSocket gateway (`src/gateway/`, JWT auth in socket middleware, org/site rooms) and BullMQ worker done (milestone 5). Live-verified on port 3071: valid client receives `stock.movement` after a receive; bad tokens get `connect_error` |
+| 13.9 | Automated tests per module (split) | done | v2: 16 unit suites (82 tests) + 7 e2e suites (27 tests, real Postgres) + 3 worker tests: products, masters, BOM, routings, planning, inventory, work orders, quality, costing, auth, events, gateway |
 | 13.10 | Prisma migration + seed (opt-in) | done | `apps/api/prisma/migrations/*_init` applied; `apps/api/prisma/seed.ts` idempotent, `SEED_ON_START=true` only |
 
 ## Still partial or missing
 
-Milestones 3 and 4 (v2, branch `v2`) are complete: master-data modules
+Milestones 3, 4 and 5 (v2, branch `v2`) are complete: master-data modules
 (products, BOM revisions, routings, work centres, machines, warehouses),
 planning/MRP, inventory (ledger-only), work orders + shop floor, quality and
 costing ported from the v1 rules in git history, every query scoped by
-org/site, with per-module Jest unit and e2e tests. Verified: unit suites
-(70 tests) and e2e suites (27 tests, real Postgres).
-Remaining work is milestones 5 and 6.
+org/site, with per-module Jest unit and e2e tests. Milestone 5 adds the
+WebSocket gateway (`src/gateway/`: JWT-authenticated sockets, org/site
+rooms, BullMQ consumer fan-out) and the BullMQ `apps/worker`. Verified:
+unit suites (82 tests) and e2e suites (27 tests, real Postgres), plus a
+live gateway check on port 3071.
+Remaining work is milestone 6 (Next.js port), CI on `v2`, and the
+`v2`→`main` merge decision.
 
 Partial: production lines as a separate model (2.5); inspection work-order
 validation (8.7); platform monitoring depth (11.4); subscription/billing — no
@@ -190,8 +194,8 @@ invoicing or payments (1.7); organization create by Super Admin — update only
 endpoints (1.6); work-centre utilization e2e coverage (4.6, unit only);
 departments, production lines, vendors and customers as v2 modules
 (2.4-2.6 v1 only); analytics module (10.x v1 only).
-Missing: WebSocket gateway and BullMQ worker (milestone 5); Next.js port of
-the v1 MES screens; CI on `v2`; email notifications.
+Missing: Next.js port of the v1 MES screens (milestone 6); CI on `v2`;
+email notifications.
 Production-ready in this slice: `GET /health` (Postgres + Redis probes),
 security headers, structured request logging, login rate limiting,
 `MES_DB_FILE` / `SEED_ON_START` env config, graceful SIGTERM/SIGINT shutdown,

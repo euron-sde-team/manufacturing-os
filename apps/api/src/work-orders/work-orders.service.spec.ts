@@ -92,13 +92,14 @@ function makeFake() {
     explodeBom: jest.fn(async () => []),
     reserveStock: jest.fn(async () => ({})),
   };
-  return { prisma, inventory, workOrders, operations, reports };
+  const events = { emit: jest.fn(async () => undefined) };
+  return { prisma, inventory, events, workOrders, operations, reports };
 }
 
 describe('WorkOrdersService', () => {
   it('create pins released BOM/routing revisions and copies routing operations', async () => {
-    const { prisma, inventory, operations } = makeFake();
-    const svc = new WorkOrdersService(prisma as never, inventory as never);
+    const { prisma, inventory, events, operations } = makeFake();
+    const svc = new WorkOrdersService(prisma as never, inventory as never, events as never);
     const wo = await svc.createWorkOrder(manager, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'fg1', quantity: 10 } as never);
     expect(wo.number).toBe('WO-5001');
     expect(wo.bomRevision).toBe('1.0');
@@ -108,16 +109,16 @@ describe('WorkOrdersService', () => {
   });
 
   it('transition enforces WO_TRANSITIONS (DRAFT -> RELEASED is refused)', async () => {
-    const { prisma, inventory } = makeFake();
-    const svc = new WorkOrdersService(prisma as never, inventory as never);
+    const { prisma, inventory, events } = makeFake();
+    const svc = new WorkOrdersService(prisma as never, inventory as never, events as never);
     const wo = await svc.createWorkOrder(manager, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'fg1', quantity: 10 } as never);
     await expect(svc.transitionWorkOrder(manager, wo.id, 'RELEASED')).rejects.toMatchObject({ status: 409 });
   });
 
   it('release gate checks stock unless override is set', async () => {
-    const { prisma, inventory } = makeFake();
+    const { prisma, inventory, events } = makeFake();
     inventory.assertReleaseStock.mockRejectedValueOnce(Object.assign(new Error('short'), { status: 422 }));
-    const svc = new WorkOrdersService(prisma as never, inventory as never);
+    const svc = new WorkOrdersService(prisma as never, inventory as never, events as never);
     const wo = await svc.createWorkOrder(manager, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'fg1', quantity: 10 } as never);
     await svc.transitionWorkOrder(manager, wo.id, 'PLANNED');
     await expect(svc.transitionWorkOrder(manager, wo.id, 'RELEASED')).rejects.toMatchObject({ status: 422 });
@@ -126,8 +127,8 @@ describe('WorkOrdersService', () => {
   });
 
   it('startOperation enforces predecessor completion and flips RELEASED to IN_PROGRESS', async () => {
-    const { prisma, inventory } = makeFake();
-    const svc = new WorkOrdersService(prisma as never, inventory as never);
+    const { prisma, inventory, events } = makeFake();
+    const svc = new WorkOrdersService(prisma as never, inventory as never, events as never);
     const wo = await svc.createWorkOrder(manager, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'fg1', quantity: 10 } as never);
     await svc.transitionWorkOrder(manager, wo.id, 'PLANNED');
     await svc.transitionWorkOrder(manager, wo.id, 'RELEASED');
@@ -139,8 +140,8 @@ describe('WorkOrdersService', () => {
   });
 
   it('reportProduction caps at remaining authorized quantity and accumulates totals', async () => {
-    const { prisma, inventory } = makeFake();
-    const svc = new WorkOrdersService(prisma as never, inventory as never);
+    const { prisma, inventory, events } = makeFake();
+    const svc = new WorkOrdersService(prisma as never, inventory as never, events as never);
     const wo = await svc.createWorkOrder(manager, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'fg1', quantity: 10 } as never);
     await svc.transitionWorkOrder(manager, wo.id, 'PLANNED');
     await svc.transitionWorkOrder(manager, wo.id, 'RELEASED');
@@ -151,6 +152,25 @@ describe('WorkOrdersService', () => {
     const { workOrder } = await svc.reportProduction(manager, wo.id, { seq: 1, goodQty: 6, rejectedQty: 1, laborHours: 2 } as never);
     expect(workOrder.goodQty).toBe(6);
     expect(workOrder.completedQty).toBe(7);
+  });
+
+  it('emits work_order.created, work_order.transitioned and production.reported events', async () => {
+    const { prisma, inventory, events } = makeFake();
+    const svc = new WorkOrdersService(prisma as never, inventory as never, events as never);
+    const wo = await svc.createWorkOrder(manager, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'fg1', quantity: 10 } as never);
+    expect(events.emit).toHaveBeenCalledWith(manager, expect.objectContaining({ type: 'work_order.created', entityId: wo.id }));
+    await svc.transitionWorkOrder(manager, wo.id, 'PLANNED');
+    expect(events.emit).toHaveBeenCalledWith(
+      manager,
+      expect.objectContaining({ type: 'work_order.transitioned', payload: expect.objectContaining({ from: 'DRAFT', to: 'PLANNED' }) }),
+    );
+    await svc.transitionWorkOrder(manager, wo.id, 'RELEASED');
+    await svc.startOperation(manager, wo.id, 1);
+    await svc.reportProduction(manager, wo.id, { seq: 1, goodQty: 2 } as never);
+    expect(events.emit).toHaveBeenCalledWith(
+      manager,
+      expect.objectContaining({ type: 'production.reported', entityId: wo.id }),
+    );
   });
 
   it('computeOee multiplies availability x performance x quality', () => {

@@ -1,13 +1,19 @@
 {
-  "name": "@manufacturing-mes/worker",
+  "name": "@mos/worker",
   "version": "0.1.0",
   "private": true,
   "description": "Background worker consuming domain events (notifications, audit enrichment).",
   "type": "module",
   "main": "index.js",
-  "scripts": { "start": "node index.js" },
+  "scripts": {
+    "start": "node index.js",
+    "test": "vitest run"
+  },
   "dependencies": {
-    "@manufacturing-mes/domain-events": "*"
+    "bullmq": "^5.81.6"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.9"
   },
   "license": "MIT"
 }

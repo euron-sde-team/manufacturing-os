@@ -52,13 +52,14 @@ function makeFake() {
     workOrder: { findUnique: jest.fn(async () => null) },
     auditLog: { create: jest.fn(async () => ({})) },
   };
-  return { prisma, movements, reservations };
+  const events = { emit: jest.fn(async () => undefined) };
+  return { prisma, events, movements, reservations };
 }
 
 describe('InventoryService', () => {
   it('receive posts an IN movement and computes balanceAfter from the ledger', async () => {
-    const { prisma } = makeFake();
-    const svc = new InventoryService(prisma as never);
+    const { prisma, events } = makeFake();
+    const svc = new InventoryService(prisma as never, events as never);
     const m = await svc.receiveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 100, warehouseId: 'wh1' } as never);
     expect(m.type).toBe('IN');
     expect(m.balanceAfter).toBe(100);
@@ -66,16 +67,16 @@ describe('InventoryService', () => {
   });
 
   it('receive rejects non-positive qty', async () => {
-    const { prisma } = makeFake();
-    const svc = new InventoryService(prisma as never);
+    const { prisma, events } = makeFake();
+    const svc = new InventoryService(prisma as never, events as never);
     await expect(
       svc.receiveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 0 } as never),
     ).rejects.toMatchObject({ status: 400 });
   });
 
   it('reserve refuses more than available (422)', async () => {
-    const { prisma } = makeFake();
-    const svc = new InventoryService(prisma as never);
+    const { prisma, events } = makeFake();
+    const svc = new InventoryService(prisma as never, events as never);
     await svc.receiveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 10 } as never);
     await expect(
       svc.reserveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 11 } as never),
@@ -83,8 +84,8 @@ describe('InventoryService', () => {
   });
 
   it('reserve within available succeeds and is ACTIVE', async () => {
-    const { prisma, reservations } = makeFake();
-    const svc = new InventoryService(prisma as never);
+    const { prisma, events, reservations } = makeFake();
+    const svc = new InventoryService(prisma as never, events as never);
     await svc.receiveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 10 } as never);
     const r = await svc.reserveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 4 } as never);
     expect(r.status).toBe('ACTIVE');
@@ -92,8 +93,8 @@ describe('InventoryService', () => {
   });
 
   it('issue consumes ACTIVE reservations oldest-first and marks consumed at zero', async () => {
-    const { prisma, reservations } = makeFake();
-    const svc = new InventoryService(prisma as never);
+    const { prisma, events, reservations } = makeFake();
+    const svc = new InventoryService(prisma as never, events as never);
     await svc.receiveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 100 } as never);
     await svc.reserveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 30 } as never);
     await svc.reserveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 20 } as never);
@@ -104,8 +105,8 @@ describe('InventoryService', () => {
   });
 
   it('issue beyond available stock is refused (422) and writes no movement', async () => {
-    const { prisma, movements } = makeFake();
-    const svc = new InventoryService(prisma as never);
+    const { prisma, events, movements } = makeFake();
+    const svc = new InventoryService(prisma as never, events as never);
     await svc.receiveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 10 } as never);
     const before = movements.length;
     await expect(
@@ -115,8 +116,8 @@ describe('InventoryService', () => {
   });
 
   it('adjust requires a reason and posts IN/OUT by delta sign', async () => {
-    const { prisma } = makeFake();
-    const svc = new InventoryService(prisma as never);
+    const { prisma, events } = makeFake();
+    const svc = new InventoryService(prisma as never, events as never);
     await expect(
       svc.adjustStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', delta: 5, reason: '' } as never),
     ).rejects.toMatchObject({ status: 400 });
@@ -128,8 +129,8 @@ describe('InventoryService', () => {
   });
 
   it('transfer posts an OUT then an IN into the destination warehouse', async () => {
-    const { prisma, movements } = makeFake();
-    const svc = new InventoryService(prisma as never);
+    const { prisma, events, movements } = makeFake();
+    const svc = new InventoryService(prisma as never, events as never);
     await svc.receiveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 10, warehouseId: 'wh1' } as never);
     const { out, inn } = await svc.transferStock(store, { orgId: 'org_alpha', siteId: 'site_pune', warehouseId: 'wh1', toWarehouseId: 'wh2', productId: 'p1', qty: 4 } as never);
     expect(out.type).toBe('OUT');
@@ -139,9 +140,25 @@ describe('InventoryService', () => {
     expect(movements.length).toBe(3);
   });
 
+  it('receive and issue each emit a stock.movement event', async () => {
+    const { prisma, events } = makeFake();
+    const svc = new InventoryService(prisma as never, events as never);
+    await svc.receiveStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 10 } as never);
+    await svc.issueStock(store, { orgId: 'org_alpha', siteId: 'site_pune', productId: 'p1', qty: 3 } as never);
+    expect(events.emit).toHaveBeenCalledTimes(2);
+    expect(events.emit).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ type: 'stock.movement', payload: expect.objectContaining({ productId: 'p1', type: 'IN', qty: 10 }) }),
+    );
+    expect(events.emit).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ type: 'stock.movement', payload: expect.objectContaining({ type: 'OUT', qty: 3 }) }),
+    );
+  });
+
   it('org scope is enforced on writes', async () => {
-    const { prisma } = makeFake();
-    const svc = new InventoryService(prisma as never);
+    const { prisma, events } = makeFake();
+    const svc = new InventoryService(prisma as never, events as never);
     await expect(
       svc.receiveStock(store, { orgId: 'other_org', siteId: 'site_pune', productId: 'p1', qty: 1 } as never),
     ).rejects.toMatchObject({ status: 403 });

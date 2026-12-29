@@ -6,6 +6,7 @@ import { badRequest, invalidState, insufficientStock, noReleasedBom, unprocessab
 import { numField, round2, toDecimal, toNumber } from '../common/numerics';
 import { availableQty, stockOnHand, totalReserved } from '../common/stock';
 import { canViewRecord, requireOrg, requireSite, resolveListOrg } from '../common/scope.helpers';
+import { EventsService } from '../events/events.service';
 import type {
   AdjustStockDto,
   CycleCountDto,
@@ -54,7 +55,10 @@ interface MovementInput {
  */
 @Injectable()
 export class InventoryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly events: EventsService,
+  ) {}
 
   private async postMovement(input: MovementInput) {
     const qty = numField(input.qty, 'qty', { positive: true });
@@ -88,6 +92,16 @@ export class InventoryService {
     const updated = await this.prisma.stockMovement.update({
       where: { id: created.id },
       data: { balanceAfter: toDecimal(balanceAfter) },
+    });
+    // The actor is unknown here (internal calls), so emit with a null user;
+    // org/site are taken from the movement itself.
+    await this.events.emit(null, {
+      type: 'stock.movement',
+      orgId: input.orgId,
+      siteId: input.siteId,
+      entityType: 'stockMovement',
+      entityId: created.id,
+      payload: { productId: input.productId, type: input.type, qty, refType: input.refType ?? null, warehouseId: input.warehouseId ?? null },
     });
     return decimalView(updated, ['qty', 'unitCost', 'balanceAfter']);
   }

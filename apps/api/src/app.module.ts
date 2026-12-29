@@ -12,6 +12,8 @@ import { InventoryModule } from './inventory/inventory.module';
 import { WorkOrdersModule } from './work-orders/work-orders.module';
 import { QualityModule } from './quality/quality.module';
 import { CostingModule } from './costing/costing.module';
+import { EventsModule } from './events/events.module';
+import { GatewayModule } from './gateway/gateway.module';
 
 @Module({
   imports: [
@@ -28,6 +30,8 @@ import { CostingModule } from './costing/costing.module';
     WorkOrdersModule,
     QualityModule,
     CostingModule,
+    EventsModule,
+    GatewayModule,
   ],
 })
 export class AppModule {}
